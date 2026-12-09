@@ -4,29 +4,34 @@
   order: 1
   dates: Nov 2026 – now
   org: Squirro
+  logo: squirro
   role: Member of Technical Staff
   body: Back at Squirro, this time building the enterprise GenAI platform instead of demoing it.
 - id: llamaindex
   order: 2
   dates: Jun – Oct 2026
   org: LlamaIndex
+  logo: llamaindex
   role: Applied AI Solutions Architect
   proof: [extraction]
 - id: squirro-se
   order: 3
   dates: May 2024 – Jun 2026
   org: Squirro
+  logo: squirro
   role: Solutions Engineer, Generative AI
   proof: [on-record, graph-rag, agents]
 - id: nypl
   order: 4
   dates: Aug 2022 – May 2024
   org: The New York Public Library
+  logo: nypl
   role: Full Stack Engineer II
-  body: Django and React on Google Cloud for research sites with 10k+ visitors a day, plus a Gemini RAG assistant for staff.
+  body: Research websites with 10,000+ visitors a day (Django, React, Google Cloud), plus an AI assistant that answers staff questions from internal documents.
 - id: nasa
   order: 5
   dates: Summer 2022
   org: NASA Goddard
+  logo: nasa
   role: Algorithms Development Intern
-  body: A Python framework and CLI that estimates Earth-system parameters from satellite data, built around a non-linear least-squares retrieval designed with the research team.
+  body: A Python tool that estimates Earth-system measurements from satellite data, built around a retrieval algorithm (non-linear least squares) I designed with the research team.

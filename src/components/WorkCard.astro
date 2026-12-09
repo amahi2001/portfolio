@@ -6,16 +6,16 @@ const { catch: c, title, line, link, ledger } = entry.data;
 ---
 {ledger ? (
   <article id={entry.id} class="feat">
-    <p class="catch"><b>{c.approx && <i class="approx">~</i>}{c.value}</b> <span>{c.label}</span></p>
+    <p class="catch"><b>{c.value}</b> <span>{c.label}</span></p>
     <h3>{title}</h3>
     <ol class="strip">
-      {ledger.map(r => <li><b>{r.prefix && <i>{r.prefix} </i>}{r.figure}</b><a href={r.href}>{r.who} <span aria-hidden="true">↗</span></a><small>{r.note}</small></li>)}
+      {ledger.map(r => <li><b>{r.prefix && <i>{r.prefix} </i>}{r.figure}</b><a href={r.href}>{r.who}&nbsp;<span aria-hidden="true">↗</span></a><small>{r.note}</small></li>)}
     </ol>
     <p class="line">{line}</p>
   </article>
 ) : (
   <article id={entry.id} class="row">
-    <p class="catch"><b>{c.approx && <i class="approx">~</i>}{c.value}</b></p>
+    <p class="catch"><b>{c.prefix && <i>{c.prefix} </i>}{c.value}</b></p>
     <div>
       <h3>{title}</h3>
       <p class="line">{line}</p>

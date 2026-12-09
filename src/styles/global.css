@@ -10,6 +10,12 @@
   font-display: swap;
 }
 @font-face {
+  font-family: PlexSans;
+  src: url("/assets/ibm-plex-sans.woff2") format("woff2");
+  font-weight: 100 700;
+  font-display: swap;
+}
+@font-face {
   font-family: Plex;
   src: url("/assets/ibm-plex-mono.woff2") format("woff2");
   font-display: swap;
@@ -23,6 +29,7 @@
   --mono: Plex, ui-monospace, monospace;
   --pixel: Pixelify, ui-monospace, monospace;
   --hud: VT323, Plex, ui-monospace, monospace;
+  --sans: PlexSans, system-ui, sans-serif;
   --coral: #ff6b7a;
   --glow: #4de3ff;
   --ruler-w: 2.8rem;
@@ -38,7 +45,7 @@
 }
 * { box-sizing: border-box; }
 html { scroll-padding-top: 4.6rem; timeline-scope: --launch-run, --dock-run, --at-work, --at-career, --at-server; background: var(--ink); }
-body { margin: 0; color: var(--light); font: 1.04rem/1.62 system-ui,sans-serif; }
+body { margin: 0; color: var(--light); font: 1.04rem/1.62 var(--sans); }
 a { color: inherit; text-underline-offset: .25em; }
 a:hover { color: var(--light); }
 a:focus-visible { outline: 3px solid var(--amber); outline-offset: 4px; }
@@ -92,16 +99,18 @@ p,dd { text-wrap: pretty; }
 /* The surface must leave with the reader. Holding the sky behind rising
    white copy makes the introduction disappear at the waterline. */
 .surface .ocean { position:relative; height:100%; align-self:stretch; }
-.surface .landscape { inset:0 0 auto; height:100svh; mask-image:linear-gradient(black 76%,transparent); background-size: cover; background-size: max(round(up, 100vw, 512px), round(up, 100svh * 1.5015, 512px)) auto; }
+.surface .landscape { --px:calc(max(round(up, 100vw, 512px), round(up, 100svh * 1.5015, 512px)) / 512); inset:0 0 auto; height:100svh; mask-image:linear-gradient(black 76%,transparent); background-size: cover; background-size: max(round(up, 100vw, 512px), round(up, 100svh * 1.5015, 512px)) auto; }
 .intro { width:100%; margin:0; padding-block:clamp(5.3rem,11svh,9rem) 17svh; }
 .surface-name { text-align:center; color:#132c42; }
 .surface-name h1 { color:#102941; text-shadow:2px 3px #ffe4ac; }
 .surface-name h1 .dot { color:var(--amber); text-shadow:2px 3px #102941; }
 .origin { font:.83rem/1.5 var(--mono); margin-bottom:.3rem; }
-.surface-intro { width:min(40rem,72%); margin:clamp(7.5rem,22.5svh,20rem) 0 0 clamp(1.25rem,10vw,10rem); }
-.lead { font:700 clamp(1.45rem,2.1vw,2.35rem)/1.3 var(--pixel); color:var(--light); margin:0 0 .7rem; max-width:24ch; text-shadow:0 2px 0 #06303c, 0 0 18px #06303c; }
+.surface-intro { width:min(52rem,72%); margin:clamp(7.5rem,22.5svh,20rem) 0 0 clamp(1.25rem,10vw,10rem); }
+.lead { font:700 clamp(1.45rem,2.1vw,2.35rem)/1.3 var(--pixel); color:var(--light); margin:0 0 .75rem; max-width:38ch; text-shadow:0 2px 0 #06303c, 0 0 18px #06303c; }
 .surface-intro > p:not([class]) { text-shadow:0 1px 0 #06303c, 0 0 10px #06303c; }
-.surface-intro > p:not([class]),.chapter-intro { max-width: 55ch; }
+.chapter-intro { max-width: 55ch; }
+.surface-intro > p:not([class]) { max-width: 64ch; }
+.lead span { display:block; }
 .actions { margin-top:1.45rem; gap:1.2rem 1.65rem; }
 .actions .button { padding:.73rem 1.05rem; background:var(--amber); color:var(--ink); text-decoration:none; box-shadow:3px 3px #041826; }
 .actions .button:hover { background:var(--seafoam); }
@@ -123,23 +132,25 @@ p,dd { text-wrap: pretty; }
   --left:8%; --top:47%; --size:clamp(11rem,28vw,30rem); --native:150px; --x0:18%; --x1:-31%; --y0:58%; --y1:-48%;
 }
 .twilight .walk { justify-self:end; margin-left:0; margin-right:max(12vw,6.8rem); width:min(37rem,48%); }
-.chapter-intro { margin-top:1.1rem; }
-.role { color:var(--light); font-weight:600; margin-top:.35rem; }
+.chapter-intro { margin-top:1rem; }
+.role { color:var(--light); font-weight:600; margin-top:.25rem; }
 .education { padding:1rem 0 0; border-top:1px solid #acd7df66; }
 .abyss {
   view-timeline-name: --zone, --at-server;
   --water:#07192d; --seam:#07192d; --end:#061322; --art:url("/assets/abyss.webp"); --shade:#06182de8;
   --left:76%; --top:28%; --size:clamp(8rem,16vw,16rem); --native:128px; --x0:-32%; --x1:16%; --y0:53%; --y1:-43%;
 }
-.services dt { font:700 1.6rem/1.2 var(--pixel); color:var(--seafoam); }
+/* Pixel type is for big titles; small names read better in the prose face. */
+.services dt { font:700 1.1rem/1.4 var(--sans); color:var(--seafoam); }
 .services dd { margin-top:.3rem; }
 .work-list { margin-top:2rem; }
-.services { margin:1.8rem 0 0; }
-.services > div { padding:.9rem 0; border-top:1px solid #a4dfd654; display:grid; grid-template-columns:minmax(8rem,.7fr) 2fr; gap:1rem; }
+.services { margin:2rem 0 0; }
+.services > div { padding:1rem 0; border-top:1px solid #a4dfd654; display:grid; grid-template-columns:minmax(8rem,.7fr) 2fr; gap:1rem; }
 .services dd { margin:0; }
 .contact { padding-top:clamp(4rem,13svh,9rem); }
 .contact h2 { font-size:clamp(2.5rem,4vw,4.7rem); }
-.contact p { max-width:44ch; margin-top:.85rem; }
+.contact p { max-width:44ch; margin-top:.75rem; }
+.contact .colophon { margin-top:1.5rem; font:.78rem/1.5 var(--mono); color:#cfeff0a6; }
 .footer-links { gap:.6rem 1.4rem; margin-top:1rem; }
 .abyss .walk { margin-bottom:max(18svh,7rem); }
 .profile-link { margin-top:.7rem; }
@@ -279,6 +290,7 @@ nav a::after { content:""; position:absolute; height:2px; background:var(--amber
              repeating-linear-gradient(to bottom,#a7f8dc88 0 1px,transparent 1px 12.5vh) right .2rem top 0 / .9rem 100% no-repeat; }
 .js .ruler { display:block; }
 .ruler .tick { position:absolute; right:1.25rem; transform:translateY(-50%); white-space:nowrap; }
+.ruler .tick.under { visibility:hidden; }
 .ruler .you { position:absolute; right:0; top:0; transform:translateY(-50%); display:flex; align-items:center; gap:.3rem;
   color:var(--coral); text-transform:uppercase; letter-spacing:.2em; text-shadow:0 0 8px #ff6b7a99; }
 .ruler .you::after { content:""; width:0; height:0; border-block:5px solid transparent; border-right:8px solid var(--coral); }
@@ -292,9 +304,8 @@ nav a::after { content:""; position:absolute; height:2px; background:var(--amber
 
 .catch { display:flex; align-items:baseline; gap:.9rem; margin:0 0 .5rem; }
 .catch b { font:400 clamp(3rem,5vw,4.6rem)/.9 var(--hud); color:var(--amber); letter-spacing:.02em;
-  text-shadow:-2px 1px 0 #ff6b7a99, 2px -1px 0 #4de3ff88, 0 0 24px #ffd08b55; white-space:nowrap; }
+  text-shadow:0 0 18px #ffd08b44; white-space:nowrap; }
 .catch span { font:.875rem/1.4 var(--mono); color:#cfeff0; max-width:30ch; }
-.catch .approx { font:400 .55em/1 var(--mono); font-style:normal; vertical-align:.45em; margin-right:.05em; }
 
 /* CRT scanlines and a vignette that deepens on the way down */
 body::after { content:""; position:fixed; inset:0; z-index:10; pointer-events:none;
@@ -306,7 +317,7 @@ body::after { content:""; position:fixed; inset:0; z-index:10; pointer-events:no
 .chroma .ch { display:inline-block; animation:bob 3.2s ease-in-out infinite; animation-delay:calc(var(--i) * -.21s); }
 @keyframes bob { 50% { transform:translateY(-.045em); } }
 @keyframes flicker { 0%,93%,100% { opacity:1; } 94% { opacity:.82; } 96% { opacity:1; } 97% { opacity:.9; } }
-h1.chroma { animation:flicker 6s steps(1) infinite; }
+h1.chroma { animation:flicker 6s steps(1) infinite; } /* the opening block below adds power-on */
 
 /* Ping: creatures light up when the sonar passes */
 .creature,.berth img { transition:filter .5s; }
@@ -414,7 +425,7 @@ a,button { touch-action:manipulation; }
 .hold:hover { border-color:var(--seafoam); color:var(--light); }
 .hold:focus-visible { outline:3px solid var(--amber); outline-offset:3px; }
 .helm nav { align-items:center; }
-.still .sub,.still .chroma .ch,.still h1.chroma { animation-play-state:paused !important; }
+.still .sub,.still .chroma .ch { animation-play-state:paused !important; }
 .still .creature { animation-play-state:running, paused; }
 .still .vignette { visibility:hidden; }
 .still .fx { opacity:0; visibility:hidden; }
@@ -431,13 +442,6 @@ a,button { touch-action:manipulation; }
 .manifest dd { margin:0; font:.875rem/1.35 var(--mono); color:#d8f3ef; }
 
 /* Motion pass (find-animation-opportunities) */
-/* Each project's number rises into place as its card scrolls in, and is settled before reading height. */
-@keyframes catch-in { from { opacity:0; transform:translateY(.25em); } }
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .catch b { display:inline-block; animation:catch-in linear both; animation-timeline:view(); animation-range:entry 0% cover 22%; }
-  }
-}
 /* Pause button: same press feedback as the email button. */
 .hold { transition:border-color .15s ease, color .15s ease, scale .12s cubic-bezier(0.23,1,0.32,1); }
 .hold:active { scale:.97; }
@@ -516,26 +520,35 @@ main a:not(.button):hover { color:var(--light); text-decoration-color:currentCol
 @media (min-width: 47.01rem) and (max-width: 54rem) { .helm nav { gap:.7rem; } .helm { gap:.6rem; } }
 
 /* The catch, ranked: one headline feat in a panel, then one-line rows. */
-.work-list .feat { margin:0 0 1.2rem; padding:1.3rem 1.4rem 1.2rem; border:1px solid #4de3ff40; background:#06283ad9;
+.work-list .feat { margin:0 0 1.5rem; padding:1.5rem; border:1px solid #4de3ff40; background:#06283ad9;
   clip-path:polygon(8px 0,calc(100% - 8px) 0,100% 8px,100% calc(100% - 8px),calc(100% - 8px) 100%,8px 100%,0 calc(100% - 8px),0 8px); }
 .feat .catch span { font:.95rem/1.4 var(--mono); color:#d8f3ef; max-width:32ch; }
-.feat h3 { font:400 1rem/1.2 var(--hud); letter-spacing:.24em; text-transform:uppercase; color:var(--seafoam); margin:.9rem 0 .2rem; }
+/* A two-line label ends on the number's baseline instead of hanging below it. */
+.feat .catch { align-items:last baseline; }
+.feat h3 { font:400 1rem/1.2 var(--hud); letter-spacing:.24em; text-transform:uppercase; color:var(--seafoam); margin:1rem 0 .25rem; }
 .strip { list-style:none; padding:0; margin:0; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); }
-.strip li { padding:.7rem .9rem .5rem 0; display:grid; align-content:start; gap:.15rem; }
-.strip li + li { padding-left:.9rem; border-left:1px dashed #a7f8dc40; }
-.strip a { font:.875rem/1.35 var(--mono); }
+.strip li { padding:.75rem .75rem .5rem 0; display:grid; align-content:start; gap:.15rem; }
+.strip li + li { padding-left:.75rem; border-left:1px dashed #a7f8dc40; }
+/* Colour and the arrow mark these as links; four underlined pairs in a row was noise. */
+.strip a { font:.875rem/1.35 var(--mono); text-decoration:none; }
+.strip a:hover,.strip a:focus-visible { text-decoration:underline; }
 .strip b i { font:400 .5em/1 var(--mono); font-style:normal; color:#ffd08bcc; }
 .strip b { display:block; white-space:nowrap; font:400 2rem/1 var(--hud); color:var(--amber); text-shadow:0 0 12px #ffd08b44; font-variant-numeric:tabular-nums; margin-bottom:.15rem; }
 .strip small { font:.78rem/1.35 var(--mono); color:#cfeff0bf; }
-.feat .line { margin-top:.6rem; font:.875rem/1.5 var(--mono); color:#cfeff0; }
-.timeline .kind { margin-bottom:.26rem; }
+.feat .line { margin-top:.75rem; font:.875rem/1.5 var(--mono); color:#cfeff0; }
+.timeline .kind { margin-bottom:.25rem; }
+.timeline h3 { font-size:clamp(1.35rem,1.8vw,1.6rem); display:flex; align-items:center; gap:.7rem; }
+/* Employer marks: pixel-art icons drawn by Codex from the real logos (art/logos). */
+.timeline .logo { flex:none; width:2.5rem; height:2.5rem; image-rendering:pixelated; }
 /* A fixed number column so every row's title starts on the same line. */
-.work-list .row { display:grid; grid-template-columns:clamp(5.6rem,8vw,7.4rem) 1fr; column-gap:1.4rem; align-items:baseline; padding:1.1rem 0; border-top:1px solid #a4dfd654; }
+.work-list .row { display:grid; grid-template-columns:clamp(5.6rem,8vw,7.4rem) 1fr; column-gap:1.5rem; align-items:start; padding:1.25rem 0 1rem; border-top:1px solid #a4dfd654; }
 .row .catch { margin:0; }
-.row .catch b { font-size:clamp(2.4rem,3.6vw,3.4rem); }
-.row h3 { font-size:clamp(1.15rem,1.6vw,1.4rem); line-height:1.25; }
-.row .line { margin-top:.35rem; max-width:60ch; }
-.row .project-link { margin-top:.2rem; }
+.row .catch b { position:relative; display:inline-block; font-size:clamp(2.4rem,3.6vw,3.4rem); }
+/* "about" rides above its number, set like the strip's "up to". */
+.row .catch b i { position:absolute; left:0; bottom:100%; font:400 .75rem/1 var(--mono); font-style:normal; letter-spacing:0; color:#ffd08bcc; text-shadow:none; }
+.row h3 { font:700 1.15rem/1.35 var(--sans); }
+.row .line { margin-top:.25rem; max-width:60ch; }
+.row .project-link { margin-top:.25rem; }
 @media (max-width: 47rem) {
   .strip { grid-template-columns:1fr 1fr; }
   .strip li:nth-child(3) { border-left:0; padding-left:0; }
@@ -545,8 +558,109 @@ main a:not(.button):hover { color:var(--light); text-decoration-color:currentCol
   .feat .catch { flex-direction:column; gap:.3rem; }
 }
 /* ptk, in the lab: side work lives with side work. */
-.built { margin:1.6rem 0 0; font:1rem/1 var(--hud); letter-spacing:.24em; text-transform:uppercase; color:var(--seafoam); }
+.built { margin:2rem 0 0; font:1rem/1 var(--hud); letter-spacing:.24em; text-transform:uppercase; color:var(--seafoam); }
 .built::before { content:"── "; }
 .built::after { content:" ──"; }
-.built-list { margin-top:.4rem; }
+.built-list { margin-top:.5rem; }
 .built-list dt b { display:block; font:400 2.4rem/1 var(--hud); color:var(--amber); text-shadow:0 0 12px #ffd08b44; }
+/* The lead starts just under the waterline (47svh) at any window height, clear
+   of the sun's glints, instead of a fixed gap below the name. */
+@media (min-width: 47.01rem) and (min-height: 521px) {
+  .surface-name { min-height:calc(54svh - clamp(5.3rem,11svh,9rem)); }
+  .surface-intro { margin-top:0; }
+}
+
+/* Local time follows the position; on phones it takes its own line. */
+.clock:not(:empty)::before { content:", "; }
+@media (max-width: 47rem) { .clock { display:block; } .clock:not(:empty)::before { content:none; } }
+
+/* ── The real sky ─────────────────────────────────────────────────────
+   dive.js reads New York's clock and sets data-sky to dawn, day or night
+   (dusk is the art as drawn, and what a reader without JS gets). The
+   regraded harbor fades in over the original. See scripts/sky.py. */
+.surface .landscape::after { content:""; position:absolute; inset:0; background-image:var(--sky); background-position:inherit; background-size:inherit;
+  background-repeat:no-repeat; image-rendering:pixelated; opacity:0; transition:opacity 1.2s ease; }
+[data-sky] .surface .landscape::after { opacity:1; }
+[data-sky="dawn"] .surface { --sky:url("/assets/surface-dawn.webp"); }
+[data-sky="day"] .surface { --sky:url("/assets/surface-day.webp"); }
+[data-sky="night"] .surface { --sky:url("/assets/surface-night.webp"); --water:#06283a; --end:#062c3d; }
+[data-sky="night"] .reef { --seam:#062c3d; }
+.surface-name,.surface-name h1 { transition:color 1.2s ease; }
+[data-sky="night"] .surface-name { color:#cfdcff; }
+[data-sky="night"] .surface-name h1 { color:var(--light); }
+[data-sky="night"] .surface-name h1.chroma { text-shadow:-3px 2px 0 #ff6b7a99, 3px -2px 0 #4de3ffaa, 2px 4px 0 #050a1c; }
+@media (prefers-reduced-motion: reduce) { .surface .landscape::after,.surface-name,.surface-name h1 { transition:none; } }
+/* Half the night's stars and their reflections on the water sit on their own
+   layer. Two soft bands of shade cross it in steps, so each star dims and
+   returns on its own beat. Held still for reduced motion and when paused. */
+[data-sky="night"] .surface .landscape::before { content:""; position:absolute; inset:0; z-index:1; image-rendering:pixelated;
+  background:url("/assets/surface-night-twinkle.webp") no-repeat; background-position:inherit; background-size:inherit; }
+@keyframes twinkle { to { mask-position:41rem 0, -29rem 13rem; } }
+@media (prefers-reduced-motion: no-preference) {
+  [data-sky="night"] .surface .landscape::before { animation:twinkle 28s steps(56) infinite;
+    mask-image:repeating-linear-gradient(100deg, #000 0 2rem, #0002 4rem, #000 6rem), repeating-linear-gradient(-65deg, #000 0 3rem, #0003 5.5rem, #000 8rem);
+    mask-composite:intersect; }
+}
+.still .surface .landscape::before,.still .lit { animation-play-state:paused; }
+/* Harbor traffic: the Statue of Liberty stands left of the city and the
+   Staten Island ferry crosses the whole harbor one art pixel at a time, sails
+   out of frame and comes back in on the other side. dive.js starts it from the
+   wall clock, so it is where it should be when a reader returns.
+   --px is one art pixel on screen. */
+.statue,.ferry { position:absolute; inset:0; z-index:1; image-rendering:pixelated; background:var(--statue, url("/assets/statue-dusk.webp")) no-repeat; background-position:inherit; background-size:inherit; }
+.ferry { background-image:var(--ferry, url("/assets/ferry-dusk.webp")); }
+[data-sky="dawn"] .surface { --statue:url("/assets/statue-dawn.webp"); --ferry:url("/assets/ferry-dawn.webp"); }
+[data-sky="day"] .surface { --statue:url("/assets/statue-day.webp"); --ferry:url("/assets/ferry-day.webp"); }
+[data-sky="night"] .surface { --statue:url("/assets/statue-night.webp"); --ferry:url("/assets/ferry-night.webp"); }
+@keyframes crossing { from { translate:calc(var(--px) * -128) 0; } to { translate:calc(var(--px) * 412) 0; } }
+@media (prefers-reduced-motion: no-preference) { .ferry { animation:crossing 540s steps(540) infinite; animation-delay:var(--ferry-at, -150s); } }
+.still .ferry { animation-play-state:paused; }
+/* City lights: three sets of windows switch off and on, each on its own
+   clock, and a red beacon pulses on the tallest spire. */
+.lit { display:none; }
+[data-sky="night"] .lit { display:block; position:absolute; inset:0; z-index:1; image-rendering:pixelated;
+  background-repeat:no-repeat; background-position:inherit; background-size:inherit; }
+[data-sky="night"] .lit.a { background-image:url("/assets/surface-night-lit-a.webp"); }
+[data-sky="night"] .lit.b { background-image:url("/assets/surface-night-lit-b.webp"); }
+[data-sky="night"] .lit.c { background-image:url("/assets/surface-night-lit-c.webp"); }
+[data-sky="night"] .lit.beacon { background-image:url("/assets/surface-night-lit-beacon.webp"); }
+@keyframes lit { 0%,38% { opacity:1; } 38.01%,57% { opacity:0; } 57.01%,88% { opacity:1; } 88.01%,100% { opacity:0; } }
+@keyframes beacon { 0%,40% { opacity:1; } 40.01%,100% { opacity:0; } }
+@media (prefers-reduced-motion: no-preference) {
+  .lit.a { animation:lit 13s -3s infinite; } .lit.b { animation:lit 19s -11s infinite; } .lit.c { animation:lit 29s -7s infinite; }
+  .lit.beacon { animation:beacon 2.4s infinite; }
+}
+
+/* ── Real dark below 1,000 m ──────────────────────────────────────────
+   The scenery falls to near black and the sub's lamp shows what it passes,
+   in stepped bands like the other glows. Text, depth facts and the station
+   sit above this layer. dive.js moves the lamp with the hull; a ping lights
+   the whole room for a moment. */
+.dark { position:absolute; inset:0; z-index:2; opacity:0;
+  --lx:calc(var(--park-x) + var(--hull-size) * .6); --ly:calc(var(--park-y) + var(--hull-size) * .5);
+  background:radial-gradient(circle at var(--lx) var(--ly), transparent 0 10rem, #0208104d 10rem 15rem, #0208108c 15rem 21rem, #020810c4 21rem); }
+@keyframes nightfall { from { opacity:0; } to { opacity:1; } }
+@supports (animation-timeline: view()) {
+  .dark { animation:nightfall linear both; animation-timeline:--zone; animation-range:entry 40% entry 100%; }
+}
+.no-sdt .dark { opacity:clamp(0, (var(--p,0) - .12) * 8, 1); }
+/* Without sticky scenery there is no lamp to follow: a plain, lighter dusk. */
+@media (prefers-reduced-motion: reduce) { .dark { animation:none; opacity:.45; background:#020810; } }
+
+/* ── Opening: the console powers up, the name flickers on, the hull rises.
+   Under a second, on load only. Content below the name never animates in. */
+@keyframes power-on { 0% { opacity:0; } 35% { opacity:.8; } 50% { opacity:.3; } 65%,100% { opacity:1; } }
+@keyframes surface-up { from { transform:translateY(2.5rem); } }
+@media (prefers-reduced-motion: no-preference) {
+  .brand,.instruments,.helm nav { animation:power-on .5s steps(1) backwards; }
+  .instruments { animation-delay:.12s; }
+  .helm nav { animation-delay:.24s; }
+  h1.chroma { animation:power-on .6s steps(1) .3s backwards, flicker 6s steps(1) 1s infinite; }
+  .traveler { animation:surface-up .9s cubic-bezier(0.23,1,0.32,1) .2s backwards; }
+}
+/* Still water arrives after load; a paused power-on would leave the name dim. */
+.still h1.chroma { animation:none !important; }
+
+/* Pixelify's fi and fl ligatures read as a capital A ("Anance", "workAow").
+   Last in the file: the `font` shorthand resets this property. */
+h1,h2,h3,.lead,.brand { font-variant-ligatures: none; }

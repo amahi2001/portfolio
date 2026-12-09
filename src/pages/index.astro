@@ -35,11 +35,11 @@ const arrow = '↗';
     <Zone cls="surface" id="surface" depth="0 10" name="Harbor" labelledby="abrar">
       <div class="walk intro">
         <div class="surface-name">
-          <p class="origin">Applied AI engineer · New York Harbor</p>
+          <p class="origin">{p.origin}<span class="clock"></span></p>
           <h1 id="abrar" class="chroma">{p.name}<span class="dot">.</span></h1>
         </div>
         <div class="surface-intro">
-          <p class="lead">{p.lead}</p>
+          <p class="lead">{p.lead.map(s => <span>{s} </span>)}</p>
           <p>{p.intro}</p>
           <div class="manifest"><p class="manifest-title" aria-hidden="true">Dive manifest</p><dl>{p.stats.map(([n, label, to]) => <div><dt>{n}</dt><dd><a href={`#${to}`}>{label} <span aria-hidden="true">↓</span></a></dd></div>)}</dl></div>
           <div class="actions"><a class="button" href="#reef-entry">Start the dive <span aria-hidden="true">↓</span></a> <a href="#server">Skip to the lab</a></div>
@@ -50,7 +50,7 @@ const arrow = '↗';
     <div class="kelp-crossing" aria-hidden="true"><img src="/assets/kelp.webp" alt="" width="96" height="123" loading="lazy" /></div>
 
     <Zone cls="reef" id="reef-entry" depth="10 200" name="Sunlit" labelledby="work-title" creature="turtle"
-      facts={[['10 m · pressure has already doubled'], ['red light is gone by ~15 m. the sub is yellow in theory only'], ['200 m · the sunlight zone ends']]}>
+      facts={[['10 m · pressure has already doubled'], ['red light is gone by ~15 m. the sub is yellow in theory only'], ['200 m · the sunlight zone ends']]}>
       <div class="walk log" id="work">
         <p class="depth-tag">Sunlit zone · 0–200 m · Selected work</p>
         <h2 id="work-title" class="chroma">The catch<span class="dot">.</span></h2>
@@ -60,20 +60,20 @@ const arrow = '↗';
     </Zone>
 
     <Zone cls="twilight" depth="200 1000" name="Twilight" labelledby="career-title" creature="whale"
-      facts={[['332 m · deepest scuba dive on record'], ['most animals down here make their own light'], ['1,000 m · the midnight zone begins']]}>
+      facts={[['332 m · deepest scuba dive on record'], ['most animals down here make their own light'], ['1,000 m · the midnight zone begins']]}>
       <div class="walk log" id="career">
         <p class="depth-tag">Twilight zone · 200–1,000 m · Career</p>
         <h2 id="career-title" class="chroma">The dive log<span class="dot">.</span></h2>
         <p class="chapter-intro">{p.careerIntro}</p>
         <div class="timeline">
-          {career.map(({ data: j }) => <article><p class="mono kind">{j.dates}</p><h3 translate="no">{j.org}</h3><p class="role">{j.role}</p>{j.body && <p>{j.body}</p>}{j.proof && <p class="proof">{j.proof.map(id => <a href={`#${id}`}><span aria-hidden="true">↑ </span>{short[id]}</a>)}</p>}</article>)}
+          {career.map(({ data: j }) => <article><p class="mono kind">{j.dates}</p><h3 translate="no">{j.logo && <img class="logo" src={`/assets/logos/${j.logo}.png`} alt="" width="40" height="40" loading="lazy" />}{j.org}</h3><p class="role">{j.role}</p>{j.body && <p>{j.body}</p>}{j.proof && <p class="proof">{j.proof.map(id => <a href={`#${id}`}><span aria-hidden="true">↑ </span>{short[id]}</a>)}</p>}</article>)}
           <p class="education"><strong>{p.education[0]}</strong><br />{p.education[1]}</p>
         </div>
       </div>
     </Zone>
 
     <Zone cls="abyss" depth="1000 3800" name="Midnight" labelledby="server-title" creature="angler"
-      facts={[['sperm whales hunt down to ~2,000 m'], ['water here holds at about 2–4 °C. good for servers'], ['the Titanic rests at 3,800 m. so does this server, more comfortably']]}>
+      facts={[['sperm whales hunt down to ~2,000 m'], ['water here holds at about 2–4 °C. good for servers'], ['the Titanic rests at 3,800 m. so does this server, more comfortably']]}>
       <div class="walk log" id="server">
         <p class="depth-tag">Midnight zone · 1,000–3,800 m · The lab</p>
         <h2 id="server-title" class="chroma">The lab at the bottom<span class="dot">.</span></h2>
@@ -92,6 +92,7 @@ const arrow = '↗';
             <a href="#surface">Back to surface ↑</a>
             <a href="/llms.txt">llms.txt</a>
           </div>
+          <p class="colophon">{p.colophon}</p>
         </footer>
       </div>
       <Fragment slot="after">

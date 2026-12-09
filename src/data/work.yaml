@@ -1,9 +1,10 @@
 # The catch, biggest first: one headline feat, then ranked one-line rows.
+# A row leads with a figure, or with a word (`word: true`, left out of the Markdown) where the proof is a link.
 # `short` labels the links from the career section back to each entry.
 - id: on-record
   order: 0
   short: On the record
-  catch: { value: "14,000+", label: "users on enterprise search I took to production at Squirro" }
+  catch: { value: "14,000+", label: "people use the AI search systems I deployed at Squirro" }
   title: On the record
   line: Four deployments with public case studies. Most of my clients never got one.
   ledger:
@@ -28,18 +29,18 @@
   order: 1
   short: Graph RAG
   catch: { value: "15+" }
-  title: Proofs of concept for banks, payment networks and chipmakers
-  line: At Squirro, my Graph RAG demo won paid PoCs and became the house pattern.
+  title: Pilots for banks, payment networks and chipmakers
+  line: At Squirro my demo won paid pilots. It links facts across documents (Graph RAG), and the team adopted it as its standard approach.
 - id: extraction
   order: 2
   short: Extraction
-  catch: { value: "p. 9" }
-  title: Extraction that cites its page
-  line: At LlamaIndex, document agents that tie every extracted field to the page it came from.
+  catch: { value: TALK, word: true }
+  title: Data pulled from documents, with the page number attached
+  line: At LlamaIndex I built agents that pull fields out of long documents and attach the page each one came from, so a person can check it.
   link: { href: "https://watch.getcontrast.io/register/llamaindex-building-document-processing-pipelines-for-agentic-workflows", text: Watch the talk }
 - id: agents
   order: 3
   short: Agents
-  catch: { value: "40%", approx: true }
+  catch: { value: "40%", prefix: about }
   title: More accurate data than the manual workflow
-  line: LangChain and MCP agents for data providers, Salesforce and web research at Squirro.
+  line: At Squirro I built agents that pull data from providers, Salesforce and the web, replacing work done by hand. Built with LangChain and MCP.

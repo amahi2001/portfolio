@@ -11,7 +11,7 @@ export const collections = {
     schema: z.object({
       order: z.number(),
       short: z.string(),
-      catch: z.object({ value: z.string(), approx: z.boolean().default(false), label: z.string().optional() }),
+      catch: z.object({ value: z.string(), prefix: z.string().optional(), word: z.boolean().default(false), label: z.string().optional() }),
       title: z.string(),
       line: z.string(),
       link: link.optional(),
@@ -20,7 +20,7 @@ export const collections = {
   }),
   career: defineCollection({
     loader: file('src/data/career.yaml'),
-    schema: z.object({ order: z.number(), dates: z.string(), org: z.string(), role: z.string(), body: z.string().optional(), proof: z.array(z.string()).optional() }),
+    schema: z.object({ order: z.number(), dates: z.string(), org: z.string(), logo: z.string().optional(), role: z.string(), body: z.string().optional(), proof: z.array(z.string()).optional() }),
   }),
   services: defineCollection({
     loader: file('src/data/services.yaml'),

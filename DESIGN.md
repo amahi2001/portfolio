@@ -14,10 +14,18 @@ Work, Career and Lab in the navigation jump to the reading position. The launch 
 
 ## Reading under water
 
-Each project leads with its catch: one measured number set in the instrument face, and only then the story. The dashed chronology belongs to Career. At the lab the services are a glossary, and the contact links sit beside the berth. On phones the depth facts and zone pips are hidden, passing animals recede while text is on screen, and the intro column leaves room for the sub’s lane.
+Each project leads with its catch: a measured number set in the instrument face, or a word label where the proof is a link, and only then the story. The ocean gets the effects; figures and row titles stay crisp. The dashed chronology belongs to Career, where each employer carries a small pixel-art mark. At the lab the services are a glossary, and the contact links sit beside the berth. On phones the depth facts and zone pips are hidden, passing animals recede while text is on screen, and the intro column leaves room for the sub’s lane.
+
+## Sky, dark and the opening
+
+The harbor keeps New York time. `dive.js` reads the clock, estimates sunrise and sunset for the date, and fades in another harbor: dawn, day or night with a round moon, a few lit windows and stars. Half the stars and their reflections on the water sit on their own layer and shimmer. Three sets of windows switch off and on, each on its own clock, and a red beacon pulses on the tallest spire. The Statue of Liberty stands left of the city and the Staten Island ferry crosses the whole harbor in every sky, leaves the frame and returns; its position comes from the clock, so it holds across visits. Dusk is the art as drawn and what a reader without JavaScript sees. Codex drew the three variants from the sunset art (`art/harbor-*.png`); `scripts/sky.py` scales them to the grid and splits out the animated layers; `?sky=night` previews one. The line above the name shows the position and the local time.
+
+Below 1,000 m the scenery falls to near black. A banded lamp follows the hull and shows what it passes; text, depth facts and the station stay lit. A sonar ping lights the whole room for a moment.
+
+On load the console powers up left to right, the name flickers on and the hull rises, in under a second. Nothing below the name animates in. The share card (`/assets/card.png`) is the dusk harbor with the name and the lead.
 
 ## Implementation
 
-Self-hosted Pixelify Sans sets titles with a chromatic red and cyan offset. VT323 drives the instruments and catches, IBM Plex Mono labels, and system sans the prose. Warm amber marks the numbers and the main buttons; every inline link is seafoam and underlined. The water shifts from teal to indigo. Faint scanlines and a vignette deepen with depth.
+Self-hosted Pixelify Sans sets the big titles with a chromatic red and cyan offset, ligatures off (its fi reads as an A). VT323 drives the instruments and catches, IBM Plex Mono labels, and IBM Plex Sans the prose and small headings. Warm amber marks the numbers and the main buttons; every inline link is seafoam and underlined. The water shifts from teal to indigo. Faint scanlines and a vignette deepen with depth.
 
 Motion follows native scrolling through CSS timelines. `dive.js` adds the instruments, a canvas for light shafts, marine snow, propeller bubbles, bioluminescence and sonar, and a fallback that scrubs the same keyframes in browsers without scroll timelines. Reduced-motion mode drops the canvas and uses stationary poses at sea and at the dock. The page remains readable and navigable without JavaScript.

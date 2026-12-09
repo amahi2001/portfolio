@@ -6,12 +6,12 @@ import { loadContent } from '../lib/content';
 export const GET: APIRoute = async () => {
   const { work, career, services } = await loadContent();
   const md = [
-    `# ${p.name}`, p.lead, p.intro,
+    `# ${p.name}`, p.lead.join(' '), p.intro,
     p.stats.map(([n, l]) => `- **${n}** ${l}`).join('\n'),
     '## Selected work', p.workIntro,
     ...work.map(({ data: w }) => [
       `### ${w.title}`,
-      `**${w.catch.approx ? '~' : ''}${w.catch.value}**${w.catch.label ? ` ${w.catch.label}.` : ' ·'} ${w.line}`,
+      w.catch.word ? w.line : `**${w.catch.prefix ? w.catch.prefix + ' ' : ''}${w.catch.value}**${w.catch.label ? ` ${w.catch.label}.` : ' ·'} ${w.line}`,
       w.ledger?.map(r => `- **${r.prefix ? r.prefix + ' ' : ''}${r.figure}** ${r.who} (${r.note}): ${r.href}`).join('\n'),
       w.link && `[${w.link.text}](${w.link.href})`,
     ].filter(Boolean).join('\n\n')),

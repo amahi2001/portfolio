@@ -14,10 +14,11 @@ const { cls, id, depth, name, labelledby, creature, facts = [] } = Astro.props;
 ---
 <section id={id} class={`zone ${cls}`} data-depth={depth} data-name={name} aria-labelledby={labelledby}>
   <div class="ocean" aria-hidden="true">
-    <div class="landscape"></div>
+    <div class="landscape">{cls === 'surface' && ['a', 'b', 'c', 'beacon'].map(k => <i class={`lit ${k}`}></i>)}{cls === 'surface' && <><i class="statue"></i><i class="ferry"></i></>}</div>
     {creature === 'turtle' && <div class="dim"></div>}
     {creature && <img class="creature" src={`/assets/${creature}.webp`} alt="" loading="lazy" width="320" height="190" />}
     {creature && <div class="fore"></div>}
+    {cls === 'abyss' && <div class="dark"></div>}
     <div class="marine-snow"></div>
     {facts.length > 0 && (
       <div class="facts">{facts.map(([text]) => <p>{text}</p>)}</div>

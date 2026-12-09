@@ -21,11 +21,14 @@ const person = {
 <link rel="preload" as="image" href="/assets/surface.webp" fetchpriority="high" />
 <link rel="preload" as="font" href="/assets/pixelify.woff2" type="font/woff2" crossorigin />
 <link rel="preload" as="font" href="/assets/vt323.woff2" type="font/woff2" crossorigin />
+<link rel="preload" as="font" href="/assets/ibm-plex-sans.woff2" type="font/woff2" crossorigin />
 <meta property="og:type" content="website" />
 <meta property="og:title" content={p.title} />
 <meta property="og:description" content={p.ogDescription} />
 <meta property="og:url" content={`${p.site}/`} />
-<meta property="og:image" content={`${p.site}/assets/surface.webp`} />
-<meta property="og:image:alt" content="A pixel-art dive beneath New York Harbor" />
+<meta property="og:image" content={`${p.site}/assets/card.png`} />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="Abrar Mahi, AI engineer in New York. Pixel art of a yellow submarine in New York Harbor at sunset." />
 <meta name="twitter:card" content="summary_large_image" />
 <script type="application/ld+json" set:html={JSON.stringify(person)} />

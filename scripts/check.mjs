@@ -36,7 +36,9 @@ assert.doesNotMatch(html + md + llms, /https?:\/\/(?:[\w.-]+\.amahi\.dev|localho
 assert.doesNotMatch(html, /\sstyle="/, 'Inline style attributes break the server CSP');
 assert.doesNotMatch(html, /<script(?![^>]*(?:type="application\/ld\+json"|src=))/, 'Inline scripts break the server CSP');
 assert.doesNotMatch(md, /undefined/);
+for (const f of ['card.png', 'surface-dawn.webp', 'surface-day.webp', 'surface-night.webp', 'surface-night-twinkle.webp', 'statue-dusk.webp', 'statue-night.webp', 'ferry-dusk.webp', 'ferry-night.webp', 'surface-night-lit-a.webp', 'surface-night-lit-b.webp', 'surface-night-lit-c.webp', 'surface-night-lit-beacon.webp', 'ibm-plex-sans.woff2']) assert(existsSync('out/assets/' + f), f);
 assert.equal([...html.matchAll(/<article id=/g)].length, 4, 'four ranked catches');
 assert.match(css, /\.kind\b[^{]*\{[^}]*var\(--mono\)/, 'career dates need their mono style');
 assert(md.includes('76% fewer LLM tokens'), 'ptk figure needs its unit');
+assert.doesNotMatch(html + md, /p\. 9|~40%/, 'row figures are a number or a word label');
 console.log('Verified public files, local links, fragments, structured data and Markdown content.');

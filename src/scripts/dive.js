@@ -7,6 +7,24 @@ const sdt = CSS.supports('animation-timeline: view()');
 if (!sdt && !reduce) html.classList.add('no-sdt');
 
 const $ = (s, el = document) => el.querySelector(s);
+
+// The harbor keeps New York time: dawn, day, dusk (the art as drawn) or night.
+// ponytail: sunrise and sunset are a cosine over the year, good to ~20 minutes;
+// swap in a solar calculation if the sky ever needs to be exact. `?sky=night`
+// previews a look.
+const nyc = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hourCycle: 'h23', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' })
+  .formatToParts(new Date()).map(p => [p.type, +p.value]));
+const hour = nyc.hour + nyc.minute / 60, winter = Math.cos(((nyc.month - 1) * 30.4 + nyc.day + 10) / 365 * Math.PI * 2);
+const sunrise = 6.35 + 0.95 * winter, sunset = 18.5 - 2 * winter;
+// The ferry's place on its 540 s crossing comes from the clock, so a reload does not reset it.
+$('.ferry')?.style.setProperty('--ferry-at', `${-(Date.now() / 1000 % 540)}s`);
+const asked = new URLSearchParams(location.search).get('sky');
+const sky = ['dawn', 'day', 'dusk', 'night'].includes(asked) ? asked
+  : hour < sunrise - 0.75 || hour >= sunset + 0.75 ? 'night' : hour < sunrise + 1 ? 'dawn' : hour < sunset - 1 ? 'day' : 'dusk';
+const SKY_LIGHT = { dawn: 0.7, day: 1, dusk: 0.8, night: 0.3 }[sky];
+if (sky !== 'dusk') { const art = new Image(); art.onload = () => { html.dataset.sky = sky; }; art.src = `/assets/surface-${sky}.webp`; }
+const clock = $('.clock');
+if (clock) clock.textContent = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' }).format(new Date());
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const fmt = new Intl.NumberFormat('en-US');
@@ -78,12 +96,14 @@ function measure() {
     t.style.top = clamp((y - vh * 0.6) / max, 0.02, 0.97) * 100 + '%';
     ruler.append(t);
   });
+  ticks = $$('.tick', ruler).map(t => [t, t.offsetTop]);
 }
 
 let depth = 0, zoneIndex = 0, lastZone = 0;
 const EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)', EASE_BACK = 'cubic-bezier(0.34, 1.56, 0.64, 1)';
-const vignette = $('.vignette'), you = $('.ruler .you'), hold = $('.hold');
-let rulerH = 0;
+const vignette = $('.vignette'), you = $('.ruler .you'), hold = $('.hold'), dark = $('.dark');
+let lamp = '';
+let rulerH = 0, ticks = [];
 // Still water: a per-visitor preference that pauses idle loops and effects.
 const store = { get: () => { try { return localStorage.getItem('still') === '1'; } catch { return false; } }, set: v => { try { localStorage.setItem('still', v ? '1' : '0'); } catch {} } };
 const setStill = on => {
@@ -112,7 +132,16 @@ function update() {
   lastZone = zoneIndex;
   // Fixed layers get their own writes: no inherited variables, no page-wide restyle.
   vignette.style.opacity = (depth / MAX).toFixed(3);
-  you.style.transform = `translateY(${(clamp(geo.root(y), 0.02, 0.97) * rulerH).toFixed(1)}px) translateY(-50%)`;
+  const youY = clamp(geo.root(y), 0.02, 0.97) * rulerH;
+  you.style.transform = `translateY(${youY.toFixed(1)}px) translateY(-50%)`;
+  // A tick steps aside while the marker sits on it, so the two never overprint.
+  ticks.forEach(([t, top]) => t.classList.toggle('under', Math.abs(top - youY) < 14));
+  // The lamp rides with the hull, including the run in to the berth.
+  if (dark && zoneIndex === zones.length - 1) {
+    const r = sub.getBoundingClientRect(), o = dark.getBoundingClientRect();
+    const at = `${Math.round(r.left + r.width * 0.6 - o.left)}px ${Math.round(r.top + r.height * 0.5 - o.top)}px`;
+    if (at !== lamp) { lamp = at; const [x, y2] = at.split(' '); dark.style.setProperty('--lx', x); dark.style.setProperty('--ly', y2); }
+  }
   if (html.classList.contains('no-sdt')) {
     fallback.forEach(([el, f]) => setP(el, clamp(f()(y))));
     zones.forEach(z => setP(z.el, clamp((y + vh - z.top) / (z.h + vh))));
@@ -256,6 +285,8 @@ function ping() {
   // Hull recoil: squash on the pulse, overshoot, settle.
   if (lively()) sub.animate([{ scale: '1' }, { scale: '1.08 0.92' }, { scale: '0.97 1.04' }, { scale: '1' }], { duration: 300, easing: EASE_OUT });
   rings.push({ x: cx, y: cy, r: 2, k: 0 });
+  // Sonar shows the whole room for a moment, then the dark closes back in.
+  if (lively() && zoneIndex === zones.length - 1) dark?.animate([{ opacity: 0.2, offset: 0 }], { duration: 1600, easing: 'ease-in' });
   // Each creature lights when the ring front reaches it, nearest first.
   for (const el of $$('.creature, .berth img')) {
     const b = box(el);
@@ -371,7 +402,7 @@ function draw() {
   col.clear(); light.clear();
   const d = depth / MAX, sY = scrollY / S, wl = waterline();
 
-  const sun = clamp(1 - depth / 200);
+  const sun = clamp(1 - depth / 200) * SKY_LIGHT;
   if (sun > 0) drawShafts(sun, wl + 1);
 
   // Marine snow sinks; nearer flakes drift faster with the scroll.
