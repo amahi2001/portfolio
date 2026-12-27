@@ -10,11 +10,13 @@ The header is a dive console: notched panels, a live depth readout, one pip per 
 
 Scrolling carries the waterline overhead. Near the first reef, kelp crosses in front of the hull. The sub then parks in its own lane between the text and the ruler until the station comes into view. At the bottom the hull settles onto the berth, the signal light changes, and the sub sends one sonar ping. Visitors can ping again by clicking or tapping the sub, or by pressing P.
 
-Work, Career and Lab in the navigation jump to the reading position. The launch button points to the reef entrance. Screen readers skip the scenery, the instruments and the depth facts. They hear the same headings and links.
+Work, Career and Lab in the navigation jump to the reading position. The underline follows the chapter below the header, independently of the depth gauge. View work and Contact sit between the opening lines and the bio. Screen readers skip the scenery, the instruments and the depth facts. They hear the same headings and links.
+
+The meter starts at zero and reaches 3,800 m at the bottom. Both the deck and hull use the visible viewport height for their final position. Moving away cancels queued effects. Pause changes to Resume and disables sonar until motion resumes. With reduced motion, the harbor and deck each have a stationary sub.
 
 ## Reading under water
 
-Each project leads with its catch: a measured number set in the instrument face, or a word label where the proof is a link, and only then the story. The ocean gets the effects; figures and row titles stay crisp. The dashed chronology belongs to Career, where each employer carries a small pixel-art mark. At the lab the services are a glossary, and the contact links sit beside the berth. On phones the depth facts and zone pips are hidden, passing animals recede while text is on screen, and the intro column leaves room for the sub’s lane.
+Each project opens with a number or short label in the instrument face. Each case-study number and its label form one link. The ocean blends between zones behind the text. The dashed chronology belongs to Career, where each employer carries a small pixel-art mark. The Lab introduction links to the server configuration. A glossary of services follows, and the contact links sit beside the berth. On phones the depth facts and zone pips are hidden, passing animals recede while text is on screen, and the intro column leaves room for the sub’s lane.
 
 ## Sky, dark and the opening
 

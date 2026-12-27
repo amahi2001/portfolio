@@ -24,6 +24,8 @@ bun run dev     # live reload on port 3000
 
 `bun run test` writes `out/`, containing only public files.
 
+To check the built site in Chromium and WebKit, install the Playwright browsers once with `bunx playwright install chromium webkit`. Then run `bun run test:browser`. It uses a temporary loopback server, checks phone and desktop widths and exercises the landing, navigation, motion controls and fallbacks. The toolbar test models two different viewport heights. Also check Safari on an iPhone with its address bar expanded and collapsed before release.
+
 ## Agent skills
 
 Project skills live in `.agents/skills/` and are pinned in `skills-lock.json`. Each was installed with `bunx skills add` and audited file by file before it was committed (Markdown guidance only; no scripts, hooks or runtime fetching).

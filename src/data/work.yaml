@@ -41,6 +41,6 @@
 - id: agents
   order: 3
   short: Agents
-  catch: { value: "40%", prefix: about }
-  title: More accurate data than the manual workflow
-  line: At Squirro I built agents that pull data from providers, Salesforce and the web, replacing work done by hand. Built with LangChain and MCP.
+  catch: { value: MCP, word: true }
+  title: Agents for data collection
+  line: At Squirro I built agents with LangChain and MCP to gather data from providers, Salesforce and the web. People used to collect that data by hand.

@@ -20,7 +20,13 @@ const arrow = '↗';
       <span class="panel sounder"><small>Depth</small> <b></b></span>
       <span class="pips"><i data-zone="0"></i><i data-zone="1"></i><i data-zone="2"></i><i data-zone="3"></i><em class="zone-name">Harbor</em></span>
     </div>
-    <nav aria-label="Main"><a href="#work">Work</a><a href="#career">Career</a><a href="#server">Lab</a><span class="controls"><button class="ping" type="button" aria-keyshortcuts="P" title="Sonar ping (P)"><kbd aria-hidden="true">P</kbd><span class="word">Ping</span></button><button class="hold" type="button" aria-pressed="false" title="Pause animations"><span class="glyph" aria-hidden="true">❚❚</span><span class="word">Pause</span></button></span></nav>
+    <nav aria-label="Main">
+      <a href="#work">Work</a><a href="#career">Career</a><a href="#server">Lab</a>
+      <span class="controls">
+        <button class="ping" type="button" aria-keyshortcuts="P" title="Sonar ping (P)"><kbd aria-hidden="true">P</kbd><span class="word">Sonar</span></button>
+        <button class="hold" type="button" title="Pause animations"><span class="glyph" aria-hidden="true">❚❚</span><span class="word">Pause</span></button>
+      </span>
+    </nav>
     <div class="progress" aria-hidden="true"></div>
   </header>
   <div class="ruler" aria-hidden="true"><span class="you">you</span></div>
@@ -40,9 +46,12 @@ const arrow = '↗';
         </div>
         <div class="surface-intro">
           <p class="lead">{p.lead.map(s => <span>{s} </span>)}</p>
+          <div class="actions">
+            <a class="button" href="#work">View work <span aria-hidden="true">↓</span></a>
+            <a href="#contact">Contact <span aria-hidden="true">↓</span></a>
+          </div>
           <p>{p.intro}</p>
           <div class="manifest"><p class="manifest-title" aria-hidden="true">Dive manifest</p><dl>{p.stats.map(([n, label, to]) => <div><dt>{n}</dt><dd><a href={`#${to}`}>{label} <span aria-hidden="true">↓</span></a></dd></div>)}</dl></div>
-          <div class="actions"><a class="button" href="#reef-entry">Start the dive <span aria-hidden="true">↓</span></a> <a href="#server">Skip to the lab</a></div>
         </div>
       </div>
     </Zone>
@@ -78,10 +87,10 @@ const arrow = '↗';
         <p class="depth-tag">Midnight zone · 1,000–3,800 m · The lab</p>
         <h2 id="server-title" class="chroma">The lab at the bottom<span class="dot">.</span></h2>
         <p class="chapter-intro">{p.labIntro}</p>
+        <a class="project-link" href={p.lab}>{p.labLink} <span aria-hidden="true">{arrow}</span></a>
         <dl class="services">{services.filter(s => !s.data.figure).map(({ data: s }) => <div><dt>{s.name}</dt><dd>{s.body}</dd></div>)}</dl>
         <p class="built" aria-hidden="true">Built down here</p>
         <dl class="services built-list">{services.filter(s => s.data.figure).map(({ id, data: s }) => <div id={id}><dt><b>{s.figure}</b> {s.name}</dt><dd>{s.body}{s.link && <><br /><a class="project-link" href={s.link.href}>{s.link.text} <span aria-hidden="true">{arrow}</span></a></>}</dd></div>)}</dl>
-        <a class="project-link" href={p.lab}>Read the flake <span aria-hidden="true">{arrow}</span></a>
         <footer id="contact" class="contact">
           <h2 class="chroma">Say hello<span class="dot">.</span></h2>
           <p>{p.contact}</p>

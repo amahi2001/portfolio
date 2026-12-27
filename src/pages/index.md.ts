@@ -20,8 +20,8 @@ export const GET: APIRoute = async () => {
       j.proof && `Work: ${j.proof.map(id => work.find(w => w.id === id)!.data.title).join(', ')}`].filter(Boolean).join('\n\n')),
     `**${p.education[0]}**. ${p.education[1]}`,
     '## The lab', p.labIntro,
+    `[${p.labLink}](${p.lab})`,
     ...services.map(({ data: s }) => [`### ${s.figure ? `${s.figure} · ` : ''}${s.name}`, s.body, s.link && `[${s.link.text}](${s.link.href})`].filter(Boolean).join('\n\n')),
-    `[Read the flake](${p.lab})`,
     '## Contact', p.contact,
     `- Email: [${p.email}](mailto:${p.email})\n- [LinkedIn](${p.linkedin})\n- [GitHub](${p.github})\n- [llms.txt](${p.site}/llms.txt)`,
   ].join('\n\n') + '\n';
