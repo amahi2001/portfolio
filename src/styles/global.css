@@ -134,6 +134,27 @@ p,dd { text-wrap: pretty; }
 .timeline article { position:relative; padding:0 0 2rem; }
 .timeline article::before { content:""; position:absolute; left:calc(-1 * clamp(1.2rem,3vw,2.4rem) - 5px); top:.4rem; width:8px; height:8px; background:var(--seafoam); box-shadow:0 0 0 2px var(--ink); }
 
+/* The log inks itself in as you read: a lit line runs down the dashed one,
+   its tip held at two thirds of the screen, and each job's dot lights as the
+   line gets there. Text never waits for it. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .timeline { position:relative; view-timeline:--log block; view-timeline-inset:66% 33.9%; }
+    .timeline::before { content:""; position:absolute; left:-3px; top:0; width:4px; height:100%; transform-origin:top;
+      background:linear-gradient(#a7f8dc,#4de3ff); box-shadow:0 0 12px #4de3ff88; animation:ink-line linear both; animation-timeline:--log; animation-range:cover; }
+    /* The tip sits at the foot of a full-height box, so it slides with a transform and never trails the line. */
+    .timeline::after { content:""; position:absolute; left:-19px; top:18px; width:36px; height:100%; pointer-events:none;
+      background:linear-gradient(var(--amber) 0 0) center bottom 12px / 12px 12px no-repeat,linear-gradient(var(--ink) 0 0) center bottom 10px / 16px 16px no-repeat,
+                 radial-gradient(closest-side,#ffd08b99,transparent) center bottom / 36px 36px no-repeat;
+      animation:ride-line linear both; animation-timeline:--log; animation-range:cover; }
+    .timeline article { view-timeline:--job block; view-timeline-inset:66% 33.9%; }
+    .timeline article::before { animation:light-dot linear both; animation-timeline:--job; animation-range:cover 0% cover 14%; }
+  }
+}
+@keyframes ink-line { from { transform:scaleY(0); } }
+@keyframes ride-line { from { transform:translateY(-100%); opacity:0; } 2%,97% { opacity:1; } to { transform:none; opacity:0; } }
+@keyframes light-dot { from { background:#0b3a52; box-shadow:0 0 0 2px #9be0df7d; scale:1; } 50% { scale:2; } to { background:var(--seafoam); box-shadow:0 0 0 2px var(--ink),0 0 14px 3px #a7f8dc99; scale:1.25; } }
+
 .timeline article p:last-child { margin-top:.5rem; }
 .project-link { display:inline-block; margin-top:.35rem; }
 .twilight {
@@ -169,7 +190,10 @@ p,dd { text-wrap: pretty; }
 .traveler { position:fixed; inset:0 auto auto 0; width:100%; height:0; z-index:4; pointer-events:none; }
 .launch { position:absolute; left:var(--park-x); top:var(--park-y); width:var(--hull-size); }
 .dock-approach { width:100%; }
-.sub { width:100%; height:auto; display:block; image-rendering:pixelated; }
+.sub { position:relative; width:100%; aspect-ratio:250/228; display:block; image-rendering:pixelated; touch-action:pan-y; user-select:none; }
+/* The hull is 48 art pixels long in a 60-pixel square, which leaves room to turn. */
+.sub > * { position:absolute; left:50%; top:50%; width:125%; height:auto; aspect-ratio:1; translate:-50% -50%; }
+.sub.is-solid img { visibility:hidden; }
 .sub.landed { transform-origin:bottom center; }
 .launch,.dock-approach { transform-origin:top left; }
 .kelp-crossing { position:relative; height:0; z-index:5; pointer-events:none; }
@@ -292,8 +316,8 @@ nav a::after { content:""; position:absolute; height:2px; background:var(--amber
   .traveler { position:absolute; }
   .launch { left:var(--launch-x); top:var(--launch-y); transform:scale(1.85); }
   .berth::before {
-    content:""; position:absolute; left:32%; top:calc(var(--dock-size) * .31 - var(--hull-size) * .912);
-    width:var(--hull-size); aspect-ratio:250/228; background:url("/assets/sub.webp") center/contain no-repeat;
+    content:""; position:absolute; left:calc(32% - var(--hull-size) * .125); top:calc(var(--dock-size) * .31 - var(--hull-size) * 1.081);
+    width:calc(var(--hull-size) * 1.25); aspect-ratio:1; background:url("/assets/sub.webp") center/contain no-repeat;
   }
   .berth::after { opacity:1; }
 }
@@ -512,7 +536,8 @@ main a:not(.button):hover { color:var(--light); text-decoration-color:currentCol
 /* Words show where the helm has room; elsewhere they stay for screen readers. */
 @media (max-width: 85rem) { .controls .word { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; } }
 .helm nav { flex-wrap:nowrap; gap:clamp(.8rem,2.2vw,2rem); }
-.js:not(.still) .sub { pointer-events:auto; cursor:pointer; }
+.js:not(.still) .sub { pointer-events:auto; cursor:grab; }
+.js:not(.still) .sub:active { cursor:grabbing; }
 @media (max-width: 47rem) {
   .js .ping { display:none; }
   .helm nav { gap:clamp(.25rem,2.6vw,.8rem); }

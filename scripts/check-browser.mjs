@@ -174,13 +174,47 @@ async function checkMoon(page) {
   assert.deepEqual(issues, []);
 }
 
+// The solid sub faces right in the harbor, turns to the text below, and spins when dragged.
+async function checkSub(page) {
+  const turned = (from, to) => page.waitForFunction(([from, to]) => {
+    const turn = Number(document.querySelector('.sub .solid')?.dataset.turn);
+    return turn >= from && turn <= to;
+  }, [from, to], { timeout: 15000 }); // The spin runs on page time, which slows with the frame rate.
+  await turned(-68, -68);
+  const [still, solid] = await page.evaluate(() => ['.sub img', '.sub .solid'].map(s => {
+    const { x, y, width, height } = document.querySelector(s).getBoundingClientRect();
+    return [x, y, width, height].map(Math.round);
+  }));
+  assert.deepEqual(still, solid, 'The still and the solid sub sit in different places');
+  const hull = await page.locator('.sub').boundingBox(), x = hull.x + hull.width / 2, y = hull.y + hull.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 60, y, { steps: 4 });
+  await turned(-180, -100);
+  await page.mouse.up();
+  // The lit career line reaches two thirds of the way down the screen, wherever the reader is.
+  const tip = await page.evaluate(async () => {
+    const log = document.querySelector('.timeline');
+    scrollTo({ top: log.getBoundingClientRect().top + scrollY - innerHeight * .3, behavior: 'instant' });
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    if (!document.documentElement.classList.contains('no-sdt')) {
+      const line = getComputedStyle(log, '::before');
+      return (log.getBoundingClientRect().top + parseFloat(line.height) * new DOMMatrix(line.transform).d) / innerHeight;
+    }
+  });
+  if (tip) assert(Math.abs(tip - .66) < .02, `Career line ends at ${tip} of the screen`);
+  await turned(40, 70);
+  await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+}
+
 // The lamp must light the hull after a jump, which fires a single scroll event.
 async function checkLamp(page) {
+  await page.evaluate(() => document.querySelector('#contact').scrollIntoView({ behavior: 'instant' }));
+  await page.waitForFunction(() => document.querySelector('.dark').style.getPropertyValue('--lx'), null, { timeout: 5000 });
   const [dx, dy] = await page.evaluate(async () => {
-    document.querySelector('#contact').scrollIntoView({ behavior: 'instant' });
     await new Promise(resolve => setTimeout(resolve, 300));
     const dark = document.querySelector('.dark'), at = dark.getBoundingClientRect(), hull = document.querySelector('.sub').getBoundingClientRect();
-    return [at.left + parseFloat(dark.style.getPropertyValue('--lx')) - (hull.left + hull.width * .6),
+    return [at.left + parseFloat(dark.style.getPropertyValue('--lx')) - (hull.left + hull.width * .4),
       at.top + parseFloat(dark.style.getPropertyValue('--ly')) - (hull.top + hull.height * .5)];
   });
   assert(Math.hypot(dx, dy) < 8, `Lamp is ${Math.round(dx)}, ${Math.round(dy)} px from the hull`);
@@ -190,20 +224,20 @@ async function checkLamp(page) {
 async function checkFlakes(page) {
   await page.evaluate(async () => {
     document.querySelector('#work').scrollIntoView({ behavior: 'instant' });
-    // Let the last sonar ring fade: it crosses text on purpose. Its 1.5s run on dive.js's clock, which counts at most 50ms a frame.
-    for (let t = 0, last = performance.now(); t < 1.6;) {
-      const now = await new Promise(requestAnimationFrame);
-      t += Math.min(0.05, (now - last) / 1000);
-      last = now;
-    }
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   });
   const { on, off } = await page.evaluate(() => {
     const canvas = document.querySelector('.fx.color'), scale = canvas.width / canvas.getBoundingClientRect().width;
     const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+    // Only the colours of snow and plankton. Bubbles and sonar rings may cross the text.
+    const flakes = new Set([0x4f7f8c, 0x6f9ea5, 0x93bfbd, 0x1e6e86, 0x4de3ff, 0xeffffb]);
     const drawn = (x, y, w, h) => {
       let n = 0;
       for (let j = Math.max(0, Math.floor(y)); j < Math.min(canvas.height, y + h); j++)
-        for (let i = Math.max(0, Math.floor(x)); i < Math.min(canvas.width, x + w); i++) n += data[(j * canvas.width + i) * 4 + 3] > 0;
+        for (let i = Math.max(0, Math.floor(x)); i < Math.min(canvas.width, x + w); i++) {
+          const p = (j * canvas.width + i) * 4;
+          n += data[p + 3] > 0 && flakes.has(data[p] << 16 | data[p + 1] << 8 | data[p + 2]);
+        }
       return n;
     };
     let on = 0;
@@ -281,7 +315,10 @@ async function checkPage(browser, width, height, sky, mode = '') {
     await checkContrast(page);
     if (mode !== 'reduce') await checkFerry(page);
     if (mode === 'reduce') assert(await page.evaluate(amber), 'Key phrases need no motion');
-    else await checkMarks(page);
+    else {
+      await checkMarks(page);
+      await checkSub(page);
+    }
     if (sky === 'night' && width >= 1280) await checkMoon(page);
     if (mode === 'fallback') await checkLamp(page);
     if (!mode && width >= 768) await checkFlakes(page);
@@ -322,8 +359,9 @@ async function checkPage(browser, width, height, sky, mode = '') {
     if (mode === 'reduce') {
       assert(await page.locator('.berth').evaluate(el => {
         const sub = getComputedStyle(el, '::before');
-        return sub.backgroundImage.includes('sub.webp') && Math.abs(parseFloat(sub.top) + parseFloat(sub.height) - el.offsetWidth * .31) < 2;
+        return sub.backgroundImage.includes('sub.webp') && Math.abs(parseFloat(sub.top) + parseFloat(sub.height) * .865 - el.offsetWidth * .31) < 2;
       }), 'Missing static sub on deck');
+      assert.equal(await page.locator('.sub .solid').count(), 0, 'The still page needs no solid sub');
       assert(await page.locator('.sub').evaluate(el => el.getBoundingClientRect().bottom < 0));
       return;
     }
