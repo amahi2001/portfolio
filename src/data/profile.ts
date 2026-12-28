@@ -8,7 +8,7 @@ export const profile = {
   // Topics for search engines. Each word must appear on the page.
   topics: ['Applied AI', 'Generative AI', 'AI agents', 'AI search', 'Document extraction', 'Graph RAG', 'MCP', 'NixOS'],
   // Change this by hand when the content changes, not on every release. It dates the page, index.md, llms.txt, the sitemap and the structured data.
-  updated: '2026-12-27',
+  updated: '2026-12-28',
   email: 'amahi2001@gmail.com',
   site: 'https://amahi.dev',
   github: 'https://github.com/amahi2001',
@@ -23,6 +23,7 @@ export const profile = {
   pitch: 'I’m an applied AI engineer in New York. I take agents and AI search **from first demo to production** in finance, government and manufacturing. I’m a Member of Technical Staff at Squirro, and before that I worked at LlamaIndex, The New York Public Library and NASA Goddard.',
   careerIntro: 'From NASA satellite data to enterprise AI.',
   education: ['Hunter College, CUNY', 'BA in Computer Science, minor in Mathematics. Magna cum laude with departmental honors, 2023.'],
+  labTitle: 'Deepsea Lab',
   labIntro: 'My old gaming PC, rebuilt as a server. I declare every service below in one NixOS repository, so I can rebuild the whole machine from it.',
   labLink: 'View my NixOS server configuration',
   origin: 'New York Harbor, 40.67° N 74.04° W',

@@ -19,7 +19,7 @@ export const GET: APIRoute = async () => {
     '## Career', p.careerIntro,
     ...career.map(({ data: j }) => [`### ${j.org}, ${j.role} (${j.dates})`, j.body].filter(Boolean).join('\n\n')),
     `**${p.education[0]}**. ${p.education[1]}`,
-    '## The lab', p.labIntro,
+    `## ${p.labTitle}`, p.labIntro,
     `[${p.labLink}](${p.lab})`,
     ...services.map(({ data: s }) => [`### ${s.name}`, s.body, s.link && `[${s.link.text}](${s.link.href})`].filter(Boolean).join('\n\n')),
     '## Contact',
