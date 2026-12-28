@@ -25,6 +25,7 @@ const graph = {
 <meta name="theme-color" content="#071f34" />
 <title>{p.title}</title>
 <meta name="description" content={p.description} />
+<meta name="robots" content="max-image-preview:large" />
 <link rel="canonical" href={`${p.site}/`} />
 <link rel="alternate" type="text/markdown" href="/index.md" title="Markdown version" />
 <link rel="describedby" href="/llms.txt" type="text/plain" />
@@ -34,6 +35,7 @@ const graph = {
 <link rel="preload" as="font" href="/assets/vt323.woff2" type="font/woff2" crossorigin />
 <link rel="preload" as="font" href="/assets/ibm-plex-sans.woff2" type="font/woff2" crossorigin />
 <meta property="og:type" content="website" />
+<meta property="og:site_name" content={p.name} />
 <meta property="og:title" content={p.title} />
 <meta property="og:description" content={p.ogDescription} />
 <meta property="og:url" content={`${p.site}/`} />

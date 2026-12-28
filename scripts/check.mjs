@@ -37,6 +37,8 @@ for (const same of person.sameAs) assert(html.includes(`<a href="${same}"`), sam
 const head = name => html.match(name)[1];
 assert(head(/<title>([^<]*)/).length <= 60, 'Title is too long for search results');
 assert(head(/<meta name="description" content="([^"]*)/).length <= 160, 'Description is too long for search results');
+assert.equal(head(/<meta property="og:site_name" content="([^"]*)/), graph.find(n => n['@type'] === 'WebSite').name, 'Site name mismatch');
+assert.doesNotMatch(html, /noindex|nosnippet/, 'The page is hidden from search');
 // One hand-set date, everywhere.
 const updated = head(/<time datetime="(\d{4}-\d\d-\d\d)"/);
 const updatedText = head(/<time[^>]*>([^<]*)/);
