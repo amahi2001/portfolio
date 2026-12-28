@@ -62,7 +62,11 @@ const hrefs = (s, re) => [...new Set([...s.matchAll(re)].map(m => m[1]))].sort()
 assert.deepEqual(hrefs(llms, /\]\(([^)]+)\)/g).filter(h => h !== 'https://amahi.dev/index.md'), hrefs(html, /<a [^>]*href="((?:https?:|mailto:)[^"]+)"/g), 'llms.txt links differ from the page');
 for (const section of llms.split(/^## .*$/m).slice(1)) assert(section.trim().split('\n').every(l => /^- \[[^\]]+\]\([^)]+\)(: .+)?$/.test(l)), 'Only links may sit under an H2 in llms.txt');
 assert.doesNotMatch(llms, /undefined/);
-for (const name of ['LlamaIndex', 'Python Token Killer', 'Graph RAG', 'Jun - Oct 2026', '14,000+', '30+ organizations', 'abrar-homeserver', 'Squirro', 'NASA Goddard', 'Hunter College', 'Nextcloud', 'Jellyfin', 'AdGuard Home', 'NixOS']) {
+for (const dates of ['Nov 2025 – Nov 2026', 'May 2024 – Nov 2025']) {
+  assert(text.includes(dates), dates);
+  for (const source of [md, llms]) assert(source.includes(dates.replace('–', '-')), dates);
+}
+for (const name of ['LlamaIndex', 'Python Token Killer', 'Graph RAG', '14,000+', '30+ organizations', 'abrar-homeserver', 'Squirro', 'NASA Goddard', 'Hunter College', 'Nextcloud', 'Jellyfin', 'AdGuard Home', 'NixOS']) {
   assert(md.includes(name), name);
 }
 assert.doesNotMatch(html + md + llms, /henkel|76%/i, 'Clients go by sector, and the ptk figure is retired');
