@@ -15,7 +15,7 @@ const html = `<!doctype html><meta charset="utf-8"><style>
   h1 i { font-style:normal; color:#ffd08b; text-shadow:3px 4px #102941; }
   .lead { left:85px; top:378px; font:700 39px/51px Pixelify; text-shadow:0 2px 0 #06303c, 0 0 18px #06303c; }
   b { color:#ffd08b; }
-  img { left:892px; top:263px; width:188px; }
+  img { left:869px; top:231px; width:235px; }
 </style>
 <p class="hud" style="top:56px;width:100%;text-align:center;color:#020f1b">${p.origin}</p>
 <h1>${p.name}<i>.</i></h1>

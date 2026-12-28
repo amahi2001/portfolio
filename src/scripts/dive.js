@@ -59,6 +59,8 @@ const pips = $$('.pips i');
 const ruler = $('.ruler');
 const chapters = $$('nav a').map(link => ({ link, el: $(link.hash) }));
 const sub = $('.sub');
+// Which way the sub points: 1 is right, -1 is left. The solid sub updates it.
+let solid, facing = 1;
 const surface = $('.surface');
 const dockRange = $('.docking-range');
 const fallback = [
@@ -198,7 +200,7 @@ function update() {
   // measured after the hull has moved.
   if (dark && zoneIndex === zones.length - 1) {
     const r = sub.getBoundingClientRect(), o = dark.getBoundingClientRect();
-    const at = `${Math.round(r.left + r.width * 0.6 - o.left)}px ${Math.round(r.top + r.height * 0.5 - o.top)}px`;
+    const at = `${Math.round(r.left + r.width * (0.5 + 0.1 * facing) - o.left)}px ${Math.round(r.top + r.height * 0.5 - o.top)}px`;
     if (at !== lamp) { lamp = at; const [x, y2] = at.split(' '); dark.style.setProperty('--lx', x); dark.style.setProperty('--ly', y2); }
   }
 }
@@ -441,7 +443,8 @@ function dock() {
 function step(dt) {
   t += dt;
   const y = scrollY; vel = vel * 0.9 + ((y - lastY) / S) * 0.1; lastY = y;
-  const s = box(sub), tail = { x: s.x + s.w * 0.06, y: s.y + s.h * 0.56 };
+  if (solid) facing = solid.pose(dt, clamp(geo.launch(y)), clamp(geo.dock(y)), geo.root(y), vel);
+  const s = box(sub), tail = { x: s.x + s.w * (0.5 - 0.44 * facing), y: s.y + s.h * 0.56 };
 
   // Bubbles: a steady trickle from the propeller, more when the sub moves.
   spawnAcc += dt * (4 + Math.min(16, Math.abs(vel) * 0.9));
@@ -502,8 +505,9 @@ function draw() {
 
   // Marine snow sinks; nearer flakes drift faster with the scroll.
   // A flake over text reads as stray punctuation, so it passes behind.
+  // The margin covers the two-pixel arms of a plankton sparkle.
   const text = lines.map(r => ({ x: r.x / S, y: r.y / S - sY, w: r.w / S, h: r.h / S })).filter(r => r.y + r.h > 0 && r.y < BH).concat($$('.facts').map(box));
-  const behind = (x, y) => text.some(r => x > r.x - 5 && x < r.x + r.w + 4 && y > r.y - 2 && y < r.y + r.h + 1);
+  const behind = (x, y) => text.some(r => x > r.x - 5 && x < r.x + r.w + 4 && y > r.y - 4 && y < r.y + r.h + 3);
   const snowShow = 0.35 + d * 0.5;
   for (const p of snow) {
     const x = Math.floor((((p.x % 1) + 1) % 1) * BW), y = Math.floor(((((p.y - sY * 0.35 * p.z / BH) % 1) + 1) % 1) * BH);
@@ -556,7 +560,7 @@ function draw() {
   // Lamps: the sub's porthole warms up with depth, the lure and the
   // station glow when in view.
   const s = box(sub);
-  if (d > 0.05) light.glow(s.x + s.w * 0.78, s.y + s.h * 0.5, s.w * 0.45 + 6 * d, C.glow, 0.18 * d);
+  if (d > 0.05) light.glow(s.x + s.w * (0.5 + 0.28 * facing), s.y + s.h * 0.5, s.w * 0.45 + 6 * d, C.glow, 0.18 * d);
   if (angler) { const a = box(angler); if (a.on) { const k = 0.35 + 0.25 * Math.sin(t * 2.1); light.glow(a.x + a.w * 0.928, a.y + a.h * 0.235, 10, C.warm, k); light.glow(a.x + a.w * 0.928, a.y + a.h * 0.235, 3, C.hi, k); } }
   if (berth) {
     const b = box(berth);
@@ -601,4 +605,6 @@ if (!reduce) {
   start = () => { if (!running && !document.hidden) { t0 = performance.now(); running = requestAnimationFrame(frame); } };
   document.addEventListener('visibilitychange', start);
   start();
+  // The body is decoration on top of decoration, so it loads once the page is quiet.
+  (window.requestIdleCallback ?? setTimeout)(() => import('./sub-3d.ts').then(m => m.solidSub(sub)).then(s => { solid = s; s.show(); }).catch(() => {}));
 }
