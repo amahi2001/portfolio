@@ -1,12 +1,14 @@
 // Gives the sub a body: it turns as it dives, noses down with the scroll and
 // spins when dragged. The drawing in the page stays as the still version.
+import side from '../assets/sub-side.webp?url';
 import { subRenderer } from './sub-draw.ts';
-const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+import { clamp } from './util.ts';
 const ease = (v: number) => { v = clamp(v); return v * v * (3 - 2 * v); };
 const near = (d: number) => ((d + 180) % 360 + 360) % 360 - 180;
 
+export type SolidSub = Awaited<ReturnType<typeof solidSub>>;
 export async function solidSub(sub: HTMLElement) {
-  const art = new Image(); art.src = '/assets/sub-side.png'; await art.decode();
+  const art = new Image(); art.src = side; await art.decode();
   const { width, height } = art, read = Object.assign(document.createElement('canvas'), { width, height }).getContext('2d')!;
   read.drawImage(art, 0, 0);
   const body = subRenderer(read.getImageData(0, 0, width, height).data, width, height);
@@ -46,5 +48,7 @@ export async function solidSub(sub: HTMLElement) {
     return -Math.sin(turn * Math.PI / 180); // 1 faces right, -1 faces left
   };
   pose(0, 0, 0, 0, 0);
-  return { pose, show() { sub.append(cv); sub.classList.add('is-solid'); } };
+  sub.append(cv);
+  sub.classList.add('is-solid');
+  return { pose };
 }

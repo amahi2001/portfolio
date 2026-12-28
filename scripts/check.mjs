@@ -15,10 +15,11 @@ for (const [, ref] of html.matchAll(/(?:href|src)="([/#][^"]*)"/g)) {
 const sheets = [...html.matchAll(/<link rel="stylesheet" href="(\/_astro\/[^"]+\.css)"/g)].map(m => m[1]);
 assert.equal(sheets.length, 1, 'Expected one external stylesheet');
 const css = readFileSync('out' + sheets[0], 'utf8');
-for (const [, asset] of css.matchAll(/url\("?(\/assets\/[^")]+)"?\)/g)) {
+for (const [, asset] of css.matchAll(/url\("?(\/[^")]+)"?\)/g)) {
   assert(existsSync('out' + asset), asset);
 }
-assert.doesNotMatch(css, /animation:[^;}]*--[\w-]+/, 'A scroll timeline was folded into an animation shorthand');
+assert.doesNotMatch(css, /\((?:width|height)\s*[<>]|@media[^{]*\bnot\b/, 'iOS 15 ignores range and not() queries and would get the wrong layout');
+assert.doesNotMatch(css, /animation:[^;}]*(?:(?<!var\()--[\w-]|scroll\(|view\()/, 'A scroll timeline was folded into an animation shorthand');
 assert.doesNotMatch(md, /!\[.*?\]\(.*?\.webp\)/, 'Decorative scenery leaked into Markdown');
 const graph = JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1])['@graph'];
 const profile = graph.find(n => n['@type'] === 'ProfilePage');
@@ -66,13 +67,18 @@ assert(md.startsWith('# Abrar Mahi'));
 assert(llms.startsWith('# Abrar Mahi\n\n> '));
 assert(llms.includes('https://amahi.dev/index.md'));
 assert.deepEqual(readdirSync('out').sort(), ['_astro', 'assets', 'index.html', 'index.md', 'llms.txt', 'robots.txt', 'sitemap.xml']);
-assert.match(html, /<script type="module" src="\/_astro\/[^"]+\.js"><\/script>/, 'dive.js must ship as an external module');
+assert.match(html, /<script type="module" src="\/_astro\/[^"]+\.js"><\/script>/, 'dive.ts must ship as an external module');
 assert.doesNotMatch(html, /<style[\s>]/, 'Inline <style> breaks the server CSP');
 assert.doesNotMatch(html + md + llms, /https?:\/\/(?:[\w.-]+\.amahi\.dev|localhost|127\.0\.0\.1)\b/i);
 assert.doesNotMatch(html, /\sstyle="/, 'Inline style attributes break the server CSP');
 assert.doesNotMatch(html, /<script(?![^>]*(?:type="application\/ld\+json"|src=))/, 'Inline scripts break the server CSP');
 assert.doesNotMatch(md, /undefined/);
-for (const f of ['card.png', 'surface-dawn.webp', 'surface-day.webp', 'surface-night.webp', 'surface-night-twinkle.webp', 'statue-dusk.webp', 'statue-night.webp', 'ferry-dusk.webp', 'ferry-night.webp', 'surface-night-lit-a.webp', 'surface-night-lit-b.webp', 'surface-night-lit-c.webp', 'surface-night-lit-beacon.webp', 'ibm-plex-sans.woff2']) assert(existsSync('out/assets/' + f), f);
+// Hashed files are cached for a year; the share card keeps its name because other sites link to it.
+assert(existsSync('out/assets/card.png'), 'card.png');
+assert.deepEqual(readdirSync('out/assets').sort(), ['card.png', 'licenses', 'mark.svg'], 'New art belongs in src/assets, where the build hashes it');
+// The fonts carry only the characters scripts/fonts.py kept. System fonts draw the arrows, blocks and rules.
+const drawn = new Set(readFileSync('art/fonts/kept.txt', 'utf8') + '\u2060↗─❚▶');
+for (const c of new Set(html.slice(html.indexOf('<body')))) assert(/[\x00-\x7F]/.test(c) || drawn.has(c), `No font has ${c}: add it to scripts/fonts.py`);
 assert.equal([...html.matchAll(/<article id=/g)].length, 6, 'four agents, search and demos');
 assert.match(css, /\.kind\b[^{]*\{[^}]*var\(--mono\)/, 'career dates need their mono style');
 assert.doesNotMatch(html + md, /p\. 9|~40%/, 'row figures are a number or a word label');

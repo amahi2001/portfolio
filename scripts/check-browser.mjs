@@ -89,7 +89,7 @@ async function withStyle(page, css, fn) {
 async function checkContrast(page) {
   const texts = await page.evaluate(async () => {
     await Promise.all(document.getAnimations().filter(a => a instanceof CSSTransition).map(a => a.finished));
-    return [['.origin', 4.5], ['.lead', 3], ['.lead mark', 3], ['.surface-intro > p:not([class])', 4.5]].map(([name, min]) => {
+    return [['.origin', 4.5], ['.lead', 3], ['.lead mark', 3], ['.pitch', 4.5]].map(([name, min]) => {
       const el = document.querySelector(name), range = document.createRange();
       range.selectNodeContents(el);
       const rects = [...range.getClientRects()].filter(r => r.width > 4 && r.bottom < innerHeight).map(r => [r.x, r.y, r.width, r.height]);
@@ -153,7 +153,7 @@ async function checkMoon(page) {
     const bright = await page.evaluate(async () => {
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       const img = new Image();
-      img.src = '/assets/surface-night.webp';
+      img.src = getComputedStyle(document.querySelector('.surface')).getPropertyValue('--sky').match(/url\("?([^")]+)/)[1];
       await img.decode();
       const el = document.querySelector('.surface .landscape'), harbor = getComputedStyle(el), px = parseFloat(harbor.backgroundSize) / 512;
       const [x, y] = harbor.backgroundPosition.split(' ').map(n => parseFloat(n) / 100);
@@ -172,6 +172,20 @@ async function checkMoon(page) {
     if (bright > 30) issues.push(`moon behind the name at ${w}x${h} (${bright} bright pixels)`);
   }
   assert.deepEqual(issues, []);
+}
+
+// Zooming out changes the size of an effect pixel but not always how many fit, and the canvas must still fill the screen.
+async function checkCanvas(page) {
+  const { width, height } = page.viewportSize();
+  for (const [w, h] of [[960, 600], [1440, 900], [width, height]]) {
+    await page.setViewportSize({ width: w, height: h });
+    const short = await page.evaluate(async () => {
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const { width, height } = document.querySelector('.fx.color').getBoundingClientRect();
+      return Math.max(Math.abs(width - innerWidth), Math.abs(height - innerHeight));
+    });
+    assert(short < 6, `Effects canvas is ${short}px off at ${w}x${h}`);
+  }
 }
 
 // The solid sub faces right in the harbor, turns to the text below, and spins when dragged.
@@ -319,7 +333,7 @@ async function checkPage(browser, width, height, sky, mode = '') {
       await checkMarks(page);
       await checkSub(page);
     }
-    if (sky === 'night' && width >= 1280) await checkMoon(page);
+    if (sky === 'night' && width >= 1280) { await checkMoon(page); await checkCanvas(page); }
     if (mode === 'fallback') await checkLamp(page);
     if (!mode && width >= 768) await checkFlakes(page);
     await page.evaluate(async () => {
@@ -359,7 +373,7 @@ async function checkPage(browser, width, height, sky, mode = '') {
     if (mode === 'reduce') {
       assert(await page.locator('.berth').evaluate(el => {
         const sub = getComputedStyle(el, '::before');
-        return sub.backgroundImage.includes('sub.webp') && Math.abs(parseFloat(sub.top) + parseFloat(sub.height) * .865 - el.offsetWidth * .31) < 2;
+        return /\/sub\.[\w-]+\.webp/.test(sub.backgroundImage) && Math.abs(parseFloat(sub.top) + parseFloat(sub.height) * .865 - el.offsetWidth * .31) < 2;
       }), 'Missing static sub on deck');
       assert.equal(await page.locator('.sub .solid').count(), 0, 'The still page needs no solid sub');
       assert(await page.locator('.sub').evaluate(el => el.getBoundingClientRect().bottom < 0));

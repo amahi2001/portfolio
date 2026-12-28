@@ -28,7 +28,7 @@ const server = Bun.serve({
   hostname: '127.0.0.1', port: 0,
   fetch(req) {
     const { pathname } = new URL(req.url);
-    return pathname === '/' ? new Response(html, { headers: { 'Content-Type': 'text/html' } }) : new Response(Bun.file('public' + pathname));
+    return pathname === '/' ? new Response(html, { headers: { 'Content-Type': 'text/html' } }) : new Response(Bun.file('src' + pathname));
   },
 });
 const browser = await chromium.launch();

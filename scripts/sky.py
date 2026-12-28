@@ -3,7 +3,7 @@
     uv run --no-project --with pillow python scripts/sky.py
 
 art/harbor-{dawn,day,night}.png are Codex image edits of the sunset harbor
-(public/assets/surface.webp), drawn at 3x on the same pixel grid. This script
+(src/assets/surface.webp), drawn at 3x on the same pixel grid. This script
 brings them back to 1x and splits out the parts the page animates:
 
 - night: half the stars, with a reflection each on the water, go to
@@ -26,7 +26,7 @@ MOON_DROP = 72                  # art pixels the night moon moves down, to below
 h = lambda s: tuple(int(s[i:i + 2], 16) for i in (1, 3, 5))
 lum = lambda c: .2126 * c[0] + .7152 * c[1] + .0722 * c[2]
 warm = lambda c: c[0] > 170 and c[1] > 110 and c[0] - c[2] > 70
-save = lambda im, name: im.save(f'public/assets/{name}.webp', 'WEBP', lossless=True, quality=100, method=6)
+save = lambda im, name: im.save(f'src/assets/{name}.webp', 'WEBP', lossless=True, quality=100, method=6)
 
 STATUE = (140, """
 ..T........

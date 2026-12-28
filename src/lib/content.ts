@@ -3,11 +3,10 @@ import { getCollection, type CollectionEntry } from 'astro:content';
 const ordered = async <C extends 'work' | 'career' | 'services'>(name: C) =>
   (await getCollection(name)).sort((a, b) => a.data.order - b.data.order);
 
-export const loadContent = async () => ({
-  work: await ordered('work'),
-  career: await ordered('career'),
-  services: await ordered('services'),
-});
+export const loadContent = async () => {
+  const [work, career, services] = await Promise.all([ordered('work'), ordered('career'), ordered('services')]);
+  return { work, career, services };
+};
 
 // "Service email for a retirement provider: up to 82% less time per case", so the figure never appears without its subject.
 export const headline = ({ title, catch: c }: CollectionEntry<'work'>['data']) =>

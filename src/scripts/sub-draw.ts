@@ -1,8 +1,8 @@
 // Draws the solid sub at any heading, on the same chunky grid as the harbor:
 // rendered at twice the size, averaged down, then held to a few flat colours.
-import { createStage, drawVolumeInverse, makeLight, mul3, mulVec3, rotZXY, type Mat3, type Vec3 } from './ply2d/index.ts';
 import { buildSub } from './sub-model.ts';
-const SQUASH = .3, LIFT = Math.sqrt(1 - SQUASH * SQUASH), RAD = Math.PI / 180;
+import { createStage, drawVolume, mul3, mulVec3, rotZXY } from './voxel.ts';
+const RAD = Math.PI / 180;
 
 // Hull, glass and steel, light to dark. The hull shares its oranges with the ferry.
 const PALETTE = [
@@ -25,22 +25,26 @@ function flat(r: number, g: number, b: number) {
 
 /** The side view is twice as wide as the sub is drawn. */
 export function subRenderer(side: ArrayLike<number>, W: number, H: number) {
-  const N = W / 2, model = buildSub(side, W, H), size = Math.ceil(N * 1.22 / 2) * 2, stage = createStage(size * 2, size * 2);
-  const c = model.centre as unknown as Vec3, s = model.shaft as unknown as Vec3;
-  const at = { squash: SQUASH, lift: LIFT, light: makeLight([-.35, -.5, .8], SQUASH), originX: size, originY: size };
-  const big = stage.buf32, out = new Uint32Array(size * size);
+  const { hull, prop, centre: c, shaft: s } = buildSub(side, W, H), size = Math.ceil(W / 2 * 1.22 / 2) * 2, big = size * 2;
+  const still = createStage(big), stage = createStage(big), out = new Uint32Array(size * size);
+  let M = rotZXY(0, 0, 0), posed = '';
   /** Degrees. Turn -90 faces right, 0 faces you, 90 faces left. */
-  return { N, size, draw(turn: number, pitch: number, roll: number, spin: number) {
-    stage.clear(0);
-    const M = rotZXY(turn * RAD, pitch * RAD, roll * RAD), b = mulVec3(M, -c[0], -c[1], -c[2]);
-    drawVolumeInverse(stage, model.hull, { M, bx: b[0], by: b[1], bz: b[2], partId: 1 }, at);
-    const cs = Math.cos(spin * RAD), sn = Math.sin(spin * RAD), P: Mat3 = mul3(M, [cs, 0, sn, 0, 1, 0, -sn, 0, cs]);
+  return { size, draw(turn: number, pitch: number, roll: number, spin: number) {
+    // At rest only the propeller moves, so the hull is drawn again only when it turns.
+    const pose = [turn, pitch, roll].join();
+    if (pose !== posed) {
+      posed = pose; M = rotZXY(turn * RAD, pitch * RAD, roll * RAD);
+      still.color.fill(0); still.depth.fill(-1e9);
+      drawVolume(still, hull, M, mulVec3(M, -c[0], -c[1], -c[2]));
+    }
+    stage.color.set(still.color); stage.depth.set(still.depth);
+    const cs = Math.cos(spin * RAD), sn = Math.sin(spin * RAD), P = mul3(M, [cs, 0, sn, 0, 1, 0, -sn, 0, cs]);
     const hub = mulVec3(M, s[0] - c[0], s[1] - c[1], s[2] - c[2]), o = mulVec3(P, -s[0], -s[1], -s[2]);
-    drawVolumeInverse(stage, model.prop, { M: P, bx: hub[0] + o[0], by: hub[1] + o[1], bz: hub[2] + o[2], partId: 2 }, at);
+    drawVolume(stage, prop, P, [hub[0] + o[0], hub[1] + o[1], hub[2] + o[2]]);
     for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
       const i = y * size * 4 + x * 2;
       let r = 0, g = 0, b = 0, n = 0;
-      for (const p of [big[i], big[i + 1], big[i + size * 2], big[i + size * 2 + 1]]) if (p >>> 24) { n++; r += p & 255; g += p >> 8 & 255; b += p >> 16 & 255; }
+      for (const at of [i, i + 1, i + big, i + big + 1]) { const p = stage.color[at]; if (p) { n++; r += p & 255; g += p >> 8 & 255; b += p >> 16 & 255; } }
       // Half covered is enough to count, which keeps the skids and the pipe.
       out[y * size + x] = n > 1 ? flat(Math.round(r / n), Math.round(g / n), Math.round(b / n)) : 0;
     }

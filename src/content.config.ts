@@ -21,7 +21,7 @@ export const collections = {
   }),
   career: defineCollection({
     loader: file('src/data/career.yaml'),
-    schema: z.object({ order: z.number(), dates: z.string(), org: z.string(), logo: z.string().optional(), role: z.string(), body: z.string().optional() }),
+    schema: ({ image }) => z.object({ order: z.number(), dates: z.string(), org: z.string(), logo: image(), role: z.string(), body: z.string().optional() }),
   }),
   services: defineCollection({
     loader: file('src/data/services.yaml'),

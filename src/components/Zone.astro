@@ -1,28 +1,27 @@
 ---
 // One depth band: sticky scenery (with its depth facts, so they share the
 // creature's viewport and can be kept clear of it) and the reading column.
+import type { ImageMetadata } from 'astro';
 interface Props {
-  cls: string;
+  cls: 'surface' | 'reef' | 'twilight' | 'abyss';
   id?: string;
-  depth: string;        // "from to" in metres, read by dive.js
+  depth: string;        // "from to" in metres, read by dive.ts
   name: string;         // zone label in the instruments
   labelledby: string;
-  creature?: string;    // sprite in /assets
-  facts?: [text: string][];
+  creature?: ImageMetadata;
+  facts?: string[];
 }
 const { cls, id, depth, name, labelledby, creature, facts = [] } = Astro.props;
 ---
 <section id={id} class={`zone ${cls}`} data-depth={depth} data-name={name} aria-labelledby={labelledby}>
   <div class="ocean" aria-hidden="true">
-    <div class="landscape">{cls === 'surface' && ['a', 'b', 'c', 'beacon'].map(k => <i class={`lit ${k}`}></i>)}{cls === 'surface' && <><i class="statue"></i><i class="ferry"></i></>}</div>
-    {creature === 'turtle' && <div class="dim"></div>}
-    {creature && <img class="creature" src={`/assets/${creature}.webp`} alt="" loading="lazy" width="320" height="190" />}
+    <div class="landscape">{cls === 'surface' && ['lit a', 'lit b', 'lit c', 'lit beacon', 'statue', 'ferry'].map(layer => <i class={layer}></i>)}</div>
+    {cls === 'reef' && <div class="dim"></div>}
+    {creature && <img class="creature" src={creature.src} alt="" loading="lazy" width={creature.width} height={creature.height} />}
     {creature && <div class="fore"></div>}
     {cls === 'abyss' && <div class="dark"></div>}
     <div class="marine-snow"></div>
-    {facts.length > 0 && (
-      <div class="facts">{facts.map(([text]) => <p>{text}</p>)}</div>
-    )}
+    {facts.length > 0 && <div class="facts">{facts.map(text => <p>{text}</p>)}</div>}
   </div>
   <slot />
   <slot name="after" />
