@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 
 const html = readFileSync('out/index.html', 'utf8');
 const md = readFileSync('out/index.md', 'utf8');
@@ -14,6 +15,28 @@ assert.match(trackers[0], /\sdefer\b/);
 assert.match(trackers[0], /src="\/stats\/script\.js"/);
 assert.match(trackers[0], /data-domains="amahi\.dev"/);
 for (const flag of ['performance', 'do-not-track', 'exclude-search', 'exclude-hash']) assert(trackers[0].includes(`data-${flag}="true"`));
+assert.match(html, /<script defer src="\/replay\.js"><\/script>/);
+const replay = readFileSync('out/replay.js', 'utf8');
+function recorder({ href = 'https://amahi.dev/', navigator = {}, cache = 'accepted' } = {}) {
+  const scripts = [];
+  runInNewContext(replay, {
+    location: { href }, navigator,
+    window: {
+      addEventListener: (event, fn) => { if (event === 'load') fn(); },
+      umami: { getSession: () => ({ website: 'test-site', cache }) },
+    },
+    setTimeout: fn => fn(),
+    document: { createElement: () => ({ dataset: {} }), head: { append: el => scripts.push(el) } },
+  });
+  return scripts;
+}
+const [script] = recorder();
+assert.equal(script.src, '/stats/recorder.js');
+assert.equal(script.dataset.websiteId, 'test-site');
+for (const opts of [
+  { navigator: { doNotTrack: '1' } }, { navigator: { globalPrivacyControl: true } }, { cache: null },
+  { href: 'https://amahi.dev/?private' }, { href: 'https://amahi.dev/#private' }, { href: 'http://localhost/' },
+]) assert.equal(recorder(opts).length, 0, 'Replay must stay off for ' + JSON.stringify(opts));
 const links = html.match(/<a [^>]+>/g);
 for (const name of ['View work', 'View career', 'View lab', 'View contact', 'Email click', 'LinkedIn click', 'GitHub click', 'Project click']) {
   assert(links.some(link => link.includes(`data-umami-event="${name}"`)), name);
@@ -85,7 +108,7 @@ assert.doesNotMatch(html + llms, /\*\*/, 'Key-phrase markers leaked into the pag
 assert(md.startsWith('# Abrar Mahi'));
 assert(llms.startsWith('# Abrar Mahi\n\n> '));
 assert(llms.includes('https://amahi.dev/index.md'));
-assert.deepEqual(readdirSync('out').sort(), ['_astro', 'assets', 'index.html', 'index.md', 'llms.txt', 'robots.txt', 'sitemap.xml']);
+assert.deepEqual(readdirSync('out').sort(), ['_astro', 'assets', 'index.html', 'index.md', 'llms.txt', 'replay.js', 'robots.txt', 'sitemap.xml']);
 assert.match(html, /<script type="module" src="\/_astro\/[^"]+\.js"><\/script>/, 'dive.ts must ship as an external module');
 assert.doesNotMatch(html, /<style[\s>]/, 'Inline <style> breaks the server CSP');
 assert.doesNotMatch(html + md + llms, /https?:\/\/(?:[\w.-]+\.amahi\.dev|localhost|127\.0\.0\.1)\b/i);

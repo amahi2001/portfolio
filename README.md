@@ -47,7 +47,11 @@ The host configuration is in [the NixOS web module](https://github.com/amahi2001
 
 Nginx serves Umami at `/stats/script.js` and forwards events to `/stats/api/send`. Both paths stay on the same origin under the existing CSP. The dashboard is private to Tailscale. The public website ID in `Head.astro` identifies the site in Umami. Keep it in sync if you recreate the site.
 
-The tracker runs only on `amahi.dev`, respects Do Not Track and omits query strings and URL fragments. Local previews work without Umami. Session recording is off.
+The tracker runs only on `amahi.dev`, respects Do Not Track and omits query strings and URL fragments. Local previews work without Umami.
+
+After an accepted pageview, `public/replay.js` loads the same-origin Umami recorder only on the clean homepage. It skips Do Not Track, Global Privacy Control and URLs with queries or fragments. Umami 3.5 includes the page URL in snapshots. Keep forms, editable content and private widgets out of recordings with the recorder's block selector.
+
+In Umami, use **Edit website → Replays & Heatmaps** to control recording. The live settings are 15% sampling, strict masking, five minutes maximum and heatmaps off. Update the footer if these change. Nginx only exposes the live recorder settings, scripts and ingestion endpoints. The server expires replays, including saved ones, after 30 days. Test with the separate demo website ID and keep replay payloads out of Git.
 
 The private **Portfolio** board shows traffic and clicks. In **Events**, filter `Project click` by `project` or `View work` and `View contact` by `source` (Menu or Intro). An `Email click` counts a click on the email link. It cannot confirm delivery. Keep event names stable for the board and use only public labels as properties. The website's **Performance** report shows Core Web Vitals from supported browsers.
 
