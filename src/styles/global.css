@@ -168,6 +168,8 @@ body::after { content:""; position:fixed; inset:0; z-index:10; pointer-events:no
 .landscape { --art-w:max(round(up,100vw,512px),round(up,112lvh * 1.5015,512px)); position:absolute; inset:-6% 0; background:var(--art) var(--focal,center) / var(--art-w) auto no-repeat; }
 .marine-snow { position:absolute; inset:-12% 0; opacity:.46; background:url("../assets/plankton.png") 0 0 / 206px 260px; }
 .creature { position:absolute; z-index:1; display:block; width:max(var(--native),round(nearest,var(--size),var(--native))); height:auto; top:var(--top); left:var(--left); }
+.creature img { display:block; width:100%; height:auto; }
+.creature .joint { position:absolute; inset:0; visibility:hidden; }
 /* Foreground silhouettes: the closest layer, so it drifts fastest. */
 .fore { --fore-h:78; position:absolute; z-index:1; inset:auto 0 -10%; height:calc(var(--fore-h) * 1%); background:var(--fore) center bottom / max(round(up,100vw,480px),round(up,var(--fore-h) * 2svh,480px)) auto no-repeat; }
 /* Reading light: the reef dims while its chapter is being read and returns to full colour between chapters. */
@@ -315,6 +317,11 @@ mark { background:none; color:var(--amber); }
 .row h4 { font:700 1.15rem/1.35 var(--sans); }
 .row .line { margin-top:.25rem; max-width:60ch; }
 .row .project-link { margin-top:.25rem; }
+:is(.project-link,.strip a,.services a,.footer-links a) span[aria-hidden] { display:inline-block; }
+@media (prefers-reduced-motion:no-preference) and (hover:hover) and (pointer:fine) {
+  .js:not(.still) :is(.project-link,.strip a,.services a,.footer-links a) span[aria-hidden] { transition:transform .15s var(--ease-out); }
+  .js:not(.still) :is(.project-link,.strip a,.services a,.footer-links a):hover span[aria-hidden] { transform:translate(3px,-3px); }
+}
 .catch { display:flex; flex-direction:column; align-items:start; gap:.4rem; }
 .catch b,.strip b { font:400 clamp(2.4rem,3.6vw,3.4rem)/.9 var(--hud); color:var(--amber); white-space:nowrap; }
 .catch b { letter-spacing:.02em; text-shadow:0 0 18px #ffd08b44; }
@@ -344,6 +351,14 @@ mark { background:none; color:var(--amber); }
 .work-list .services { margin:0; }
 .services > div { padding:1rem 0; border-top:1px solid #a4dfd654; display:grid; grid-template-columns:minmax(8rem,.7fr) 2fr; gap:1rem; }
 .services dt { font:700 1.1rem/1.4 var(--sans); color:var(--seafoam); }
+/* Decorative lab lamps. The labels and service descriptions stay put. */
+#server dt { position:relative; padding-left:1rem; }
+#server dt::before { content:""; position:absolute; left:0; top:calc(.7em - 3px); width:6px; height:6px;
+  background:var(--seafoam); box-shadow:0 0 0 2px #163a48,0 0 9px #4de3ff99; }
+@media (prefers-reduced-motion:no-preference) {
+  .js:not(.still) #server dt:not(.locked)::before { opacity:.18; }
+  .js:not(.still) #server dt.locked::before { transition:opacity .2s var(--ease-out) var(--wait); }
+}
 @media (width <= 47rem) { .services > div { display:block; } .services dd { margin-top:.25rem; } }
 
 .timeline { --indent:clamp(1.2rem,3vw,2.4rem); position:relative; border-left:2px dashed #9be0df7d; margin:2rem 0 0 .35rem; padding-left:var(--indent); }
@@ -561,7 +576,36 @@ mark { background:none; color:var(--amber); }
   .lit.beacon { animation:beacon 2.4s infinite; }
 
   .js:not(.still) .sub { pointer-events:auto; cursor:grab; }
+  .js:not(.still) .sub::before { content:""; position:absolute; inset:-8px; }
+  .js:not(.still) .sub > * { pointer-events:none; transition:transform .1s var(--ease-out); }
+  .sub.pressed > * { transform:scale(.96,.92); }
   .js:not(.still) .sub:active { cursor:grabbing; }
+
+  /* Split the same sprite at the neck or tail only during a sonar response.
+     Overlap the joint so it never opens a gap at the edge of the shell or flukes. */
+  .sonar-lit .joint { visibility:visible; }
+  .sonar-lit .joint + img { position:relative; }
+  .reef .sonar-lit .joint { clip-path:polygon(0 20%,21% 20%,21% 34%,29% 55%,0 55%); animation:tuck .48s steps(1); }
+  .reef .sonar-lit .joint + img { clip-path:polygon(0 0,100% 0,100% 100%,0 100%,0 55%,25% 55%,20% 34%,20% 20%,0 20%); }
+  .twilight .sonar-lit .joint { clip-path:inset(0 0 75% 0); transform-origin:82% 22%; animation:flick-tail .48s steps(1); }
+  .twilight .sonar-lit .joint + img { clip-path:inset(21% 0 0 0); }
+}
+@keyframes tuck {
+  0%,100% { transform:none; }
+  12.5%,75% { transform:translate(3.75%,2.44%); }
+  25% { transform:translate(8.75%,4.88%); }
+  62.5% { transform:translate(6.25%,3.66%); }
+  87.5% { transform:translate(1.875%,1.22%); }
+}
+@keyframes flick-tail {
+  0%,100% { transform:none; }
+  12.5% { transform:rotate(-9deg); }
+  25% { transform:rotate(8deg); }
+  37.5% { transform:rotate(22deg); }
+  50% { transform:rotate(16deg); }
+  62.5% { transform:rotate(6deg); }
+  75% { transform:rotate(-6deg); }
+  87.5% { transform:rotate(-3deg); }
 }
 @keyframes power-on { 0% { opacity:0; } 35% { opacity:.8; } 50% { opacity:.3; } 65%,100% { opacity:1; } }
 @keyframes flicker { 0%,93%,100% { opacity:1; } 94% { opacity:.82; } 96% { opacity:1; } 97% { opacity:.9; } }

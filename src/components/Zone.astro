@@ -17,7 +17,10 @@ const { cls, id, depth, name, labelledby, creature, facts = [] } = Astro.props;
   <div class="ocean" aria-hidden="true">
     <div class="landscape">{cls === 'surface' && ['lit a', 'lit b', 'lit c', 'lit beacon', 'statue', 'ferry'].map(layer => <i class={layer}></i>)}</div>
     {cls === 'reef' && <div class="dim"></div>}
-    {creature && <img class="creature" src={creature.src} alt="" loading="lazy" width={creature.width} height={creature.height} />}
+    {creature && <div class="creature">
+      {cls !== 'abyss' && <img class="joint" src={creature.src} alt="" loading="lazy" width={creature.width} height={creature.height} />}
+      <img src={creature.src} alt="" loading="lazy" width={creature.width} height={creature.height} />
+    </div>}
     {creature && <div class="fore"></div>}
     {cls === 'abyss' && <div class="dark"></div>}
     <div class="marine-snow"></div>

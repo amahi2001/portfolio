@@ -29,7 +29,7 @@ const scale = (c: number, k: number) => (255 << 24 | (c >> 16 & 255) * k << 16 |
 const SHAFTS = [.04, .08, .13].map(k => scale(C.lit, k));
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + .5) / 16);
 const bayer = (x: number, y: number) => BAYER[(y & 3) << 2 | x & 3];
-const TAU = Math.PI * 2, RING_SPEED = 150;
+const TAU = Math.PI * 2;
 const EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)', EASE_BACK = 'cubic-bezier(0.34, 1.56, 0.64, 1)';
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 const wrap = (v: number) => (v % 1 + 1) % 1;
@@ -71,6 +71,7 @@ export function startWater(sub: HTMLElement, view: View) {
   let S = 3, BW = 0, BH = 0, on = false, raf = 0, t = 0, t0 = 0;
   const box = (el: HTMLElement) => { const r = el.getBoundingClientRect(); return { x: r.left / S, y: r.top / S, w: r.width / S, h: r.height / S, on: r.bottom > 0 && r.top < innerHeight }; };
   const waterline = () => (innerHeight * .47 - scrollY) / S;
+  let invite = matchMedia('(max-width: 64rem)').matches && !location.hash;
 
   // Which way the sub points: 1 is right, -1 is left. The solid sub updates it.
   let solid: SolidSub | undefined, facing = 1;
@@ -100,66 +101,109 @@ export function startWater(sub: HTMLElement, view: View) {
   }
 
   // ── Effects on the page: they are cancelled when the reader moves on ──
-  const effects = new Set<Animation>(), litUntil = new Map<HTMLElement, number>();
+  const effects = new Set<Animation>(), hitAt = new Map<HTMLElement, number>();
   function play(el: HTMLElement, frames: Keyframe[], options: KeyframeAnimationOptions) {
     const animation = el.animate(frames, options);
     effects.add(animation);
     animation.onfinish = () => effects.delete(animation);
   }
   let landing: ReturnType<typeof setTimeout>, flash = 0, docked = false, thumped = false;
-  let bubbles: Bubble[] = [], pops: { x: number; y: number; r: number; k: number }[] = [], rings: { x: number; y: number; r: number; k: number }[] = [];
+  let bubbles: Bubble[] = [], pops: { x: number; y: number; r: number; k: number }[] = [], rings: { x: number; y: number; r: number; k: number; speed: number }[] = [];
   let silt: { x: number; y: number; vx: number; vy: number; life: number; max: number; c: number; big: boolean }[] = [], spray: { x: number; y: number; vx: number; vy: number }[] = [];
   function cancel() {
+    invite = false;
+    release();
     clearTimeout(landing);
     for (const animation of effects) animation.cancel();
     effects.clear();
-    for (const el of litUntil.keys()) el.classList.remove('sonar-lit');
-    litUntil.clear();
+    for (const el of hitAt.keys()) el.classList.remove('sonar-lit');
+    hitAt.clear();
     rings = []; silt = []; flash = 0;
   }
 
-  // Sonar lock: each key phrase lights up once, when it is comfortably in view.
+  // Key phrases and lab lamps light up once, when comfortably in view.
   const lock = (el: HTMLElement, wait = 0) => { if (!el.classList.contains('locked')) { el.style.setProperty('--wait', wait + 's'); el.classList.add('locked'); } };
   const spotter = new IntersectionObserver(entries => entries.filter(e => e.isIntersecting).forEach((e, i) => {
     spotter.unobserve(e.target);
-    // The opening waits for the console to power up.
-    lock(e.target as HTMLElement, i * .18 + (performance.now() < 1500 ? .8 : 0));
+    // A run of lamps speeds up slightly. The opening waits for the console to power up.
+    const delay = e.target.tagName === 'DT'
+      ? i * Math.max(.04, .07 - .004 * i)
+      : i * .18 + (performance.now() < 1500 ? .8 : 0);
+    lock(e.target as HTMLElement, delay);
   }), { rootMargin: '0px 0px -6% 0px', threshold: 1 });
-  for (const el of marks) spotter.observe(el);
+  for (const el of [...marks, ...$$('#server dt')]) spotter.observe(el);
 
-  let lastPing = 0;
+  const center = (b: ReturnType<typeof box>) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
+  const lure = (b: ReturnType<typeof box>) => ({ x: b.x + b.w * .928, y: b.y + b.h * .235 });
+  let lastPing = -Infinity;
   function ping() {
     // One ping per recoil, so mashing the key or the hull can't restart it mid-squash.
     const now = performance.now();
     if (!on || now - lastPing < 300) return;
+    invite = false;
     lastPing = now;
-    const s = box(sub), cx = s.x + s.w * .5, cy = s.y + s.h * .5;
-    // How far a thing is from the ping, and how long the ring takes to get there.
-    const away = (b: typeof s) => Math.hypot(b.x + b.w / 2 - cx, b.y + b.h / 2 - cy), delay = (d: number) => Math.min(1.4, Math.max(0, d) / RING_SPEED);
+    const { x: cx, y: cy } = center(box(sub));
+    // Give a ping enough range to reach the whale across a wide screen before it fades.
+    const speed = Math.max(150, BW * .8);
+    const away = (at: { x: number; y: number }) => Math.hypot(at.x - cx, at.y - cy);
+    const delay = (d: number) => clamp((d - 2) / speed, 0, 1.4);
     // Hull recoil: squash on the pulse, overshoot, settle.
     play(sub, [{ scale: '1' }, { scale: '1.08 0.92' }, { scale: '0.97 1.04' }, { scale: '1' }], { duration: 300, easing: EASE_OUT });
-    rings.push({ x: cx, y: cy, r: 2, k: 0 });
+    rings.push({ x: cx, y: cy, r: 2, k: 0, speed });
     // Sonar shows the whole room for a moment, then the dark closes back in.
     if (view.atBottom) play(dark, [{ opacity: .2, offset: 0 }], { duration: 1600, easing: 'ease-in' });
     // Each creature lights when the ring front reaches it, nearest first.
     for (const el of sights) {
       const b = view.onScreen(el) && box(el);
-      if (b && b.on) litUntil.set(el, t + delay(away(b) - Math.min(b.w, b.h) * .3) + .9);
+      if (!b || !b.on || hitAt.has(el)) continue;
+      const distance = el === angler ? away(lure(b)) : away(center(b)) - Math.min(b.w, b.h) * .3;
+      hitAt.set(el, t + delay(distance));
     }
     // Key phrases flare as the ring passes over them.
     for (const el of marks) {
       const b = box(el);
       if (!b.on) continue;
       lock(el);
-      play(el, [{ color: '#f4fffb', textShadow: '0 0 14px #a7f8dc', offset: 0 }], { delay: delay(away(b)) * 1000, duration: 900, easing: 'ease-out' });
+      play(el, [{ color: '#f4fffb', textShadow: '0 0 14px #a7f8dc', offset: 0 }], { delay: delay(away(center(b))) * 1000, duration: 900, easing: 'ease-out' });
     }
   }
   $('.ping').addEventListener('click', ping);
   addEventListener('keydown', e => { if (!e.repeat && /^p$/i.test(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey && !(e.target as HTMLElement).closest?.('input,textarea')) ping(); });
-  addEventListener('pointerdown', e => {
-    const r = sub.getBoundingClientRect();
-    if (e.clientX > r.left - 12 && e.clientX < r.right + 12 && e.clientY > r.top - 12 && e.clientY < r.bottom + 12) ping();
+  // One gesture, even before the solid hull loads. A spin or a pan can never end in a ping.
+  let press: PointerEvent | undefined, dragged = false;
+  function release() {
+    if (!press) return;
+    press = undefined;
+    sub.classList.remove('pressed');
+    solid?.drop();
+  }
+  const moved = (from: PointerEvent, e: PointerEvent) => Math.hypot(e.clientX - from.clientX, e.clientY - from.clientY) > 6;
+  sub.addEventListener('dragstart', e => e.preventDefault());
+  sub.addEventListener('pointerdown', e => {
+    if (!on || press || !e.isPrimary || e.button !== 0) return;
+    invite = false;
+    press = e; dragged = false;
+    sub.setPointerCapture(e.pointerId);
+    sub.classList.add('pressed');
   });
+  sub.addEventListener('pointermove', e => {
+    if (e.pointerId !== press?.pointerId || (!dragged && !moved(press, e))) return;
+    const dx = e.clientX - press.clientX;
+    if (!dragged && Math.abs(dx) < Math.abs(e.clientY - press.clientY)) return release();
+    dragged = true;
+    sub.classList.remove('pressed');
+    solid?.drag(dx, e.timeStamp - press.timeStamp);
+    press = e;
+  });
+  sub.addEventListener('pointerup', e => {
+    if (e.pointerId !== press?.pointerId) return;
+    const tap = !dragged && !moved(press, e);
+    release();
+    if (tap) ping();
+  });
+  const abort = (e: PointerEvent) => { if (e.pointerId === press?.pointerId) release(); };
+  sub.addEventListener('pointercancel', abort);
+  sub.addEventListener('lostpointercapture', abort);
   let px = -1e4, py = -1e4;
   addEventListener('pointermove', e => { px = e.clientX / S; py = e.clientY / S; }, { passive: true });
 
@@ -230,7 +274,7 @@ export function startWater(sub: HTMLElement, view: View) {
       }
     }
     pops = pops.filter(p => (p.k += dt / (p.r > 4 ? .6 : .22)) < 1);
-    rings = rings.filter(r => { r.r += dt * RING_SPEED; r.k += dt / 1.5; return r.k < 1; });
+    rings = rings.filter(r => { r.r += dt * r.speed; r.k += dt / 1.5; return r.k < 1; });
     for (const p of snow) { p.y += dt * (.004 + .004 * p.z); p.x += Math.sin(t * .3 + p.seed) * .00004; }
     for (const p of plankton) { p.y -= dt * .002; p.x += Math.sin(t * .2 + p.seed) * .00005; }
     // Launch: the first time the hull drops through the harbor surface, it splashes.
@@ -283,6 +327,14 @@ export function startWater(sub: HTMLElement, view: View) {
     light.glow(cx, cy, r * 2.4 + 2, C.rim, .14);
   }
 
+  // A smaller, single wave for the phone invitation and the angler's reply.
+  function ripple(x: number, y: number, radius: number, k: number, color: number) {
+    if (k < 0 || k >= 1) return;
+    for (let a = 0; a < TAU; a += .65 / radius) {
+      col.dot(x + Math.cos(a) * radius, y + Math.sin(a) * radius, color, 1 - k * k);
+    }
+  }
+
   function draw() {
     col.clear(); light.clear();
     const { depth } = view, d = depth / view.max, y0 = scrollY / S, wl = waterline(), s = box(sub);
@@ -305,6 +357,11 @@ export function startWater(sub: HTMLElement, view: View) {
     }
 
     for (const b of bubbles) drawBubble(b);
+    if (invite) {
+      const k = (t - 2.5) / .6;
+      if (scrollY > 0 || k >= 1) invite = false;
+      else if (k >= 0) ripple(s.x + s.w / 2, s.y + s.h / 2, s.w * (.4 + k * .25), k, C.hi);
+    }
     for (const p of spray) {
       const y = wl + p.y;
       // A short tail shows the direction of travel even in a single frame.
@@ -342,16 +399,24 @@ export function startWater(sub: HTMLElement, view: View) {
     if (d > .05) light.glow(s.x + s.w * (.5 + .28 * facing), s.y + s.h * .5, s.w * .45 + 6 * d, C.glow, .18 * d);
     if (view.onScreen(berth)) {
       const a = box(angler), b = box(berth), k = .35 + .25 * Math.sin(t * 2.1);
-      if (a.on) for (const [r, c] of [[10, C.warm], [3, C.hi]]) light.glow(a.x + a.w * .928, a.y + a.h * .235, r, c, k);
+      if (a.on) {
+        const { x, y } = lure(a);
+        for (const [r, c] of [[10, C.warm], [3, C.hi]]) light.glow(x, y, r, c, k);
+        const hit = hitAt.get(angler);
+        if (hit !== undefined) {
+          const reply = (t - hit - .1) / .5;
+          ripple(x, y, 4 + reply * 22, reply, C.warm);
+        }
+      }
       if (b.on) light.glow(b.x + b.w * .74, b.y + b.h * .52, b.w * .16, C.warm, .16);
       if (b.on && docked) light.glow(b.x + b.w * .905, b.y + b.h * .05, 8 + flash * 10, C.dock, .45 + .15 * Math.sin(t * 3) + flash * .4);
     }
-    for (const [el, until] of litUntil) {
-      if (t > until) { el.classList.remove('sonar-lit'); litUntil.delete(el); continue; }
-      if (until - t > .9) continue;
+    for (const [el, hit] of hitAt) {
+      if (t > hit + .9) { el.classList.remove('sonar-lit'); hitAt.delete(el); continue; }
+      if (t < hit) continue;
       el.classList.add('sonar-lit');
       const b = box(el);
-      light.glow(b.x + b.w / 2, b.y + b.h / 2, Math.max(b.w, b.h) * .6, C.rim, .3 * clamp((until - t) / .9));
+      light.glow(b.x + b.w / 2, b.y + b.h / 2, Math.max(b.w, b.h) * .6, C.rim, .3 * (1 - (t - hit) / .9));
     }
 
     // Sonar: a dithered ring with a trailing echo, sparks along the front.

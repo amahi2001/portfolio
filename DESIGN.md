@@ -10,7 +10,9 @@ The header is a dive console: notched panels, a live depth readout, one pip per 
 
 Scrolling carries the waterline overhead. Near the first reef, kelp crosses in front of the hull. The sub then parks in its own lane between the text and the ruler until the station comes into view. At the bottom the hull settles onto the berth, the signal light changes, and the sub sends one sonar ping. Visitors can ping again by clicking or tapping the sub, or by pressing P.
 
-The sub is a solid object. It leaves the harbor facing right, swings round past the reader to face the text, tips its nose with the scroll and squares up to land. Dragging it sideways spins it; it then drifts back to its heading. Bubbles, porthole glow and lamp follow the way it points.
+The sub is a solid object. It leaves the harbor facing right, swings round past the reader to face the text, tips its nose with the scroll and squares up to land. Dragging it sideways spins it without sending a ping. It then drifts back to its heading. Bubbles, porthole glow and lamp follow the way it points.
+
+Where the Sonar button is hidden, a single ripple around the hull invites a tap. A ping makes the turtle tuck its head, the whale flick its tail and the anglerfish answer with an amber ring from its lure. The small lights beside the Lab services come on in reading order. They are decorative and carry no information about server health.
 
 Work, Career, Lab and Contact in the navigation jump to the reading position. Phones have room for three links, so Lab gives way to Contact there. Contact also counts as reached at the end of the page. The underline follows the chapter below the header, independently of the depth gauge. View work and Contact sit between the headline and the one paragraph below it. Screen readers skip the scenery, the instruments and the depth facts. They hear the same headings and links.
 

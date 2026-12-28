@@ -204,9 +204,14 @@ async function checkSub(page) {
   const hull = await page.locator('.sub').boundingBox(), x = hull.x + hull.width / 2, y = hull.y + hull.height / 2;
   await page.mouse.move(x, y);
   await page.mouse.down();
+  assert.equal(await page.locator('.sub.pressed').count(), 1, 'Press should compress the hull');
+  const recoiling = () => document.querySelector('.sub').getAnimations().some(a => !(a instanceof CSSAnimation || a instanceof CSSTransition));
+  assert(!await page.evaluate(recoiling), 'Sonar fired before release');
   await page.mouse.move(x - 60, y, { steps: 4 });
   await turned(-180, -100);
   await page.mouse.up();
+  assert(!await page.evaluate(recoiling), 'Drag fired sonar');
+  assert.equal(await page.locator('.sub.pressed').count(), 0);
   // The lit career line reaches two thirds of the way down the screen, wherever the reader is.
   const tip = await page.evaluate(async () => {
     const log = document.querySelector('.timeline');
@@ -285,6 +290,23 @@ async function checkMarks(page) {
   await page.waitForFunction(amber);
 }
 
+async function checkReactions(page, touch) {
+  for (const [zone, animation] of [['.reef', 'tuck'], ['.twilight', 'flick-tail'], ['.abyss', null]]) {
+    await page.locator(zone + ' .log').evaluate(el => el.scrollIntoView({ behavior: 'instant', block: 'start' }));
+    const sub = await page.locator('.sub').boundingBox();
+    const x = sub.x + sub.width / 2, y = sub.y + sub.height / 2;
+    if (touch) await page.touchscreen.tap(x, y);
+    else await page.mouse.click(x, y);
+    const lit = page.locator(zone + ' .creature.sonar-lit');
+    await lit.waitFor();
+    if (animation) assert.equal(await lit.locator('.joint').evaluate(el => getComputedStyle(el).animationName), animation);
+    await lit.waitFor({ state: 'detached' });
+  }
+  await page.locator('#server dt.locked').first().waitFor();
+  assert.equal(await page.locator('.work-list dt.locked').count(), 0);
+  await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+}
+
 async function checkPage(browser, width, height, sky, mode = '') {
   const page = await browser.newPage({
     ...(width < 768 ? devices['iPhone 13'] : {}), viewport: { width, height },
@@ -333,6 +355,7 @@ async function checkPage(browser, width, height, sky, mode = '') {
     else {
       await checkMarks(page);
       await checkSub(page);
+      if (sky === 'night' && !mode) await checkReactions(page, width < 768);
     }
     if (sky === 'night' && width >= 1280) { await checkMoon(page); await checkCanvas(page); }
     if (mode === 'fallback') await checkLamp(page);
