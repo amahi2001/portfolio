@@ -6,6 +6,7 @@ Abrar Mahi’s portfolio, built with [Astro](https://docs.astro.build) and serve
 
 - Projects, career and lab services live in `src/data/*.yaml`. Each entry is validated by the schemas in `src/content.config.ts`, and `order` sets its position on the page.
 - Name, role, contact links and the page’s prose live in `src/data/profile.ts`. The HTML, `/index.md` and `/llms.txt` are all generated from it, so the current role stays in sync everywhere. Wrap a key phrase in `**` to have the sonar light it up.
+- When the content changes, set `updated` in `src/data/profile.ts` by hand. It dates the page, `/index.md`, `/llms.txt`, `/sitemap.xml` and the structured data in `src/components/Head.astro`. A release with no content change keeps the old date.
 - Layout is `src/pages/index.astro`, with `Zone`, `WorkCard` and `Head` in `src/components/`.
 - Styles are `src/styles/global.css`; the depth instruments and pixel effects are `src/scripts/dive.js`.
 - Scenery, sprites and fonts are static files in `public/assets/`. New art goes through `scripts/pixelize.py`. After changing the lead in `src/data/profile.ts`, run `bun scripts/card.mjs` to redraw the share card.

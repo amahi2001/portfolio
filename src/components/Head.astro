@@ -1,12 +1,23 @@
 ---
 import { profile as p } from '../data/profile';
-const person = {
-  '@context': 'https://schema.org', '@type': 'ProfilePage', url: `${p.site}/`,
-  mainEntity: {
-    '@type': 'Person', '@id': `${p.site}/#abrar`, name: p.name, email: `mailto:${p.email}`,
-    jobTitle: p.role, worksFor: { '@type': 'Organization', name: p.org },
-    alumniOf: { '@type': 'CollegeOrUniversity', name: 'Hunter College' }, sameAs: [p.github, p.linkedin],
-  },
+const url = `${p.site}/`;
+// Every fact here must also be visible on the page; scripts/check.mjs compares them.
+const graph = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    { '@type': 'WebSite', '@id': `${url}#website`, url, name: p.name, alternateName: new URL(url).host },
+    {
+      // Google documents dateModified as a date with a time, so noon UTC stands in for the day.
+      '@type': 'ProfilePage', '@id': `${url}#page`, url, name: p.title, isPartOf: { '@id': `${url}#website` }, dateModified: `${p.updated}T12:00:00Z`,
+      mainEntity: {
+        '@type': 'Person', '@id': `${url}#abrar`, url, name: p.name, email: `mailto:${p.email}`,
+        jobTitle: p.role, worksFor: { '@type': 'Organization', name: p.org },
+        address: { '@type': 'PostalAddress', addressLocality: p.city },
+        alumniOf: { '@type': 'CollegeOrUniversity', name: p.school },
+        knowsAbout: p.topics, sameAs: [p.github, p.linkedin],
+      },
+    },
+  ],
 };
 ---
 <meta charset="utf-8" />
@@ -31,4 +42,4 @@ const person = {
 <meta property="og:image:height" content="630" />
 <meta property="og:image:alt" content="Abrar Mahi, AI engineer in New York. Pixel art of a yellow submarine in New York Harbor at sunset." />
 <meta name="twitter:card" content="summary_large_image" />
-<script type="application/ld+json" set:html={JSON.stringify(person)} />
+<script type="application/ld+json" set:html={JSON.stringify(graph)} />

@@ -1,12 +1,12 @@
 import type { APIRoute } from 'astro';
-import { profile as p } from '../data/profile';
+import { profile as p, updatedText } from '../data/profile';
 import { loadContent } from '../lib/content';
 
 // The same content as the page, for readers that prefer text (and agents).
 export const GET: APIRoute = async () => {
   const { work, career, services } = await loadContent();
   const md = [
-    `# ${p.name}`, p.lead.join(' '), p.pitch,
+    `# ${p.name}`, p.lead.join(' '), p.pitch, `Updated ${updatedText}.`,
     '## Selected work',
     ...work.map(({ data: w }) => [
       w.group && `### ${w.group}`,

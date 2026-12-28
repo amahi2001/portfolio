@@ -4,6 +4,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 const html = readFileSync('out/index.html', 'utf8');
 const md = readFileSync('out/index.md', 'utf8');
 const llms = readFileSync('out/llms.txt', 'utf8');
+const sitemap = readFileSync('out/sitemap.xml', 'utf8');
 assert.equal([...html.matchAll(/<h1\b/g)].length, 1);
 const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]);
 assert.equal(new Set(ids).size, ids.length);
@@ -19,10 +20,34 @@ for (const [, asset] of css.matchAll(/url\("?(\/assets\/[^")]+)"?\)/g)) {
 }
 assert.doesNotMatch(css, /animation:[^;}]*--[\w-]+/, 'A scroll timeline was folded into an animation shorthand');
 assert.doesNotMatch(md, /!\[.*?\]\(.*?\.webp\)/, 'Decorative scenery leaked into Markdown');
-const profile = JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1]);
+const graph = JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1])['@graph'];
+const profile = graph.find(n => n['@type'] === 'ProfilePage');
+assert.equal(profile.isPartOf['@id'], graph.find(n => n['@type'] === 'WebSite')['@id']);
 assert.equal(profile.mainEntity.name, 'Abrar Mahi');
 const role = profile.mainEntity.jobTitle + ' at ' + profile.mainEntity.worksFor.name;
 for (const source of [md, llms, html]) assert(source.includes(role), 'Current role mismatch');
+// Structured data may only state what a visitor can read on the page.
+const text = html.slice(html.indexOf('<body')).replace(/<[^>]+>/g, ' ');
+const words = new Set(text.toLowerCase().match(/[a-z]+/g));
+const person = profile.mainEntity;
+for (const fact of [person.name, person.jobTitle, person.worksFor.name, person.alumniOf.name, person.address.addressLocality, person.email.replace('mailto:', '')]) assert(text.includes(fact), 'Not visible on the page: ' + fact);
+for (const topic of person.knowsAbout) assert(topic.toLowerCase().split(' ').every(w => words.has(w)), 'Topic not on the page: ' + topic);
+for (const source of [text, md, llms]) assert(source.includes('applied AI engineer in New York'), 'The opening description is missing');
+for (const same of person.sameAs) assert(html.includes(`<a href="${same}"`), same);
+const head = name => html.match(name)[1];
+assert(head(/<title>([^<]*)/).length <= 60, 'Title is too long for search results');
+assert(head(/<meta name="description" content="([^"]*)/).length <= 160, 'Description is too long for search results');
+// One hand-set date, everywhere.
+const updated = head(/<time datetime="(\d{4}-\d\d-\d\d)"/);
+const updatedText = head(/<time[^>]*>([^<]*)/);
+assert(profile.dateModified.startsWith(updated + 'T'), 'Structured data date mismatch');
+assert(sitemap.includes(`<lastmod>${updated}</lastmod>`), 'Sitemap date mismatch');
+for (const source of [md, llms]) assert(source.includes(`Updated ${updatedText}.`), 'Text date mismatch');
+// llms.txt lists every outside link on the page, plus index.md, and only link lists sit under an H2.
+const hrefs = (s, re) => [...new Set([...s.matchAll(re)].map(m => m[1]))].sort();
+assert.deepEqual(hrefs(llms, /\]\(([^)]+)\)/g).filter(h => h !== 'https://amahi.dev/index.md'), hrefs(html, /<a [^>]*href="((?:https?:|mailto:)[^"]+)"/g), 'llms.txt links differ from the page');
+for (const section of llms.split(/^## .*$/m).slice(1)) assert(section.trim().split('\n').every(l => /^- \[[^\]]+\]\([^)]+\)(: .+)?$/.test(l)), 'Only links may sit under an H2 in llms.txt');
+assert.doesNotMatch(llms, /undefined/);
 for (const name of ['LlamaIndex', 'Python Token Killer', 'Graph RAG', 'Jun – Oct 2026', '14,000+', '30+ organizations', 'abrar-homeserver', 'Squirro', 'NASA Goddard', 'Hunter College', 'Nextcloud', 'Jellyfin', 'AdGuard Home', 'NixOS']) {
   assert(md.includes(name), name);
 }

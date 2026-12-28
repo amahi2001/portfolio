@@ -4,7 +4,7 @@ import Head from '../components/Head.astro';
 import Zone from '../components/Zone.astro';
 import WorkCard from '../components/WorkCard.astro';
 import Text from '../components/Text.astro';
-import { profile as p } from '../data/profile';
+import { profile as p, updatedText } from '../data/profile';
 import { loadContent } from '../lib/content';
 const { work, career, services } = await loadContent();
 const arrow = '↗';
@@ -99,7 +99,7 @@ const pitch = p.pitch.split(new RegExp(`(${Object.keys(logos).join('|')})`)).map
             <a href="#surface">Back to surface ↑</a>
             <a href="/llms.txt">llms.txt</a>
           </div>
-          <p class="colophon">{p.colophon}</p>
+          <p class="colophon">{p.colophon} Updated <time datetime={p.updated}>{updatedText}</time>.</p>
         </footer>
       </div>
       <Fragment slot="after">
