@@ -43,12 +43,16 @@ const updatedText = head(/<time[^>]*>([^<]*)/);
 assert(profile.dateModified.startsWith(updated + 'T'), 'Structured data date mismatch');
 assert(sitemap.includes(`<lastmod>${updated}</lastmod>`), 'Sitemap date mismatch');
 for (const source of [md, llms]) assert(source.includes(`Updated ${updatedText}.`), 'Text date mismatch');
+// The server sends text files without a charset, so anything beyond ASCII shows up garbled.
+for (const [name, source] of Object.entries({ md, llms, sitemap })) assert.equal(source.match(/[^\x00-\x7F]/)?.[0], undefined, 'Non-ASCII character in ' + name);
+// Every agent keeps its figure next to its name in both text files.
+for (const [, title] of html.matchAll(/<h4>([^<]*)/g)) for (const source of [md, llms]) assert.match(source, new RegExp(title + ': .*\\d'), title);
 // llms.txt lists every outside link on the page, plus index.md, and only link lists sit under an H2.
 const hrefs = (s, re) => [...new Set([...s.matchAll(re)].map(m => m[1]))].sort();
 assert.deepEqual(hrefs(llms, /\]\(([^)]+)\)/g).filter(h => h !== 'https://amahi.dev/index.md'), hrefs(html, /<a [^>]*href="((?:https?:|mailto:)[^"]+)"/g), 'llms.txt links differ from the page');
 for (const section of llms.split(/^## .*$/m).slice(1)) assert(section.trim().split('\n').every(l => /^- \[[^\]]+\]\([^)]+\)(: .+)?$/.test(l)), 'Only links may sit under an H2 in llms.txt');
 assert.doesNotMatch(llms, /undefined/);
-for (const name of ['LlamaIndex', 'Python Token Killer', 'Graph RAG', 'Jun – Oct 2026', '14,000+', '30+ organizations', 'abrar-homeserver', 'Squirro', 'NASA Goddard', 'Hunter College', 'Nextcloud', 'Jellyfin', 'AdGuard Home', 'NixOS']) {
+for (const name of ['LlamaIndex', 'Python Token Killer', 'Graph RAG', 'Jun - Oct 2026', '14,000+', '30+ organizations', 'abrar-homeserver', 'Squirro', 'NASA Goddard', 'Hunter College', 'Nextcloud', 'Jellyfin', 'AdGuard Home', 'NixOS']) {
   assert(md.includes(name), name);
 }
 assert.doesNotMatch(html + md + llms, /henkel|76%/i, 'Clients go by sector, and the ptk figure is retired');
