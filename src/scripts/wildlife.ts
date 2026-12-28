@@ -1,0 +1,177 @@
+// The moving parts are drawn on a small integer grid, including the curves.
+// A frame depends only on the dive clock and the time since a sonar hit.
+import { clamp } from './util.ts';
+
+const { sin, cos, round, PI } = Math;
+const ink = '#081932', cream = '#fff2c0', ice = '#cafff6', glow = '#57f2fb';
+const red = '#bd3555', coral = '#ff724e', peach = '#ffb063';
+const sides = [-1, 1];
+
+class Pen {
+  constructor(readonly ctx: CanvasRenderingContext2D) {}
+  box(x: number, y: number, w: number, h: number, color: string) {
+    this.ctx.fillStyle = color;
+    this.ctx.fillRect(round(x), round(y), round(w), round(h));
+  }
+  oval(x: number, y: number, rx: number, ry: number, color: string) {
+    rx = round(rx); ry = round(ry);
+    for (let j = -ry; j <= ry; j++) {
+      const span = round(rx * Math.sqrt(1 - (j / (ry + .4)) ** 2));
+      this.box(x - span, y + j, span * 2 + 1, 1, color);
+    }
+  }
+  line(x: number, y: number, dx: number, dy: number, color: string, size = 1) {
+    const n = Math.ceil(Math.max(1, Math.abs(dx), Math.abs(dy)));
+    for (let j = 0; j <= n; j++) this.box(x + dx * j / n, y + dy * j / n, size, size, color);
+  }
+}
+
+// The crest leads the swim. A silver wave travels down the long dorsal fin.
+function oarfish(p: Pen, t: number, age: number) {
+  const flick = Math.sin(PI * clamp(age / 1.3));
+  const wave = (x: number) => sin(x * .079 + t * 2.4 + flick * 2);
+  const spine = (x: number) => 29 + wave(x) * (14 + 4 * flick) * (1 - x / 170) - x * .04;
+  const y = spine(136);
+  // Long rays of the crown stream back independently.
+  for (let j = 0; j < 4; j++) {
+    const len = 19 + j * 7;
+    for (let i = 0; i < len; i++) {
+      const u = i / len, h = y - (9 + j * 2 + flick * 3) * (1 - (1 - u) ** 5) + 2 * u * wave(112 - i + j * 10);
+      p.box(136 - i, h, 2, 2, j % 2 ? red : coral);
+      if (i === len - 1) p.oval(136 - i, h, 2, 1, peach);
+    }
+  }
+  for (let i = 0; i < 138; i++) {
+    const x = i + 3, h = round(spine(x)), r = round(1 + 5 * i / 138);
+    const fin = round((2 + r * .55) * (.8 + .25 * wave(x + 9)));
+    const shine = Math.abs(134 - x - (age - .1) * 130) < 9;
+    p.box(x, h - r - fin, 1, fin + 1, shine ? peach : i % 3 ? red : coral);
+    p.box(x, h - r, 1, r * 2 + 1, '#33569a');
+    p.box(x, h - r + 1, 1, r + 1, shine ? ice : '#75cedb');
+    p.box(x, h + 1, 1, r - 1, '#b4dff2');
+    if (r > 2 && i % 9 < 2) p.box(x, h - 2, 1, 3, '#235079');
+    if (i % 5 === 0) p.box(x, h + r, 2, 1, shine ? cream : glow);
+    if (shine) p.box(x, h - r, 1, r, ice);
+  }
+  p.oval(142, y, 9, 7, ink);
+  p.oval(142, y, 9, 6, '#77abda');
+  p.oval(146, y + 1, 8, 4, '#c1e9ea');
+  p.line(151, y + 1, 4, -1, ink);
+  p.oval(145, y - 2, 3, 3, peach);
+  p.oval(145, y - 2, 2, 2, ink);
+  p.box(146, y - 3, 1, 1, ice);
+  for (let j = 0; j < 2; j++) {
+    const dx = -17 - j * 7, dy = 11 + 3 * sin(t * 3 + j);
+    p.line(138, y + 4, dx, dy, coral);
+    p.oval(138 + dx, y + 4 + dy, 2, 1, peach);
+  }
+}
+
+// A three-quarter view. The web contracts first and the tips of the arms follow.
+function dumbo(p: Pen, t: number, age: number) {
+  const rush = sin(PI * clamp(age / 1.6)) ** 2, beat = sin(t * 3 + rush * 4);
+  const y = round(46 + 2 * cos(t * 1.8) - 10 * rush);
+  const shade = '#351e48', plum = '#643064', rust = '#963b50', rose = '#c95457', apricot = '#f8896c';
+  // Soft fins taper where they join the mantle.
+  function fin(x: number, dir: number, len: number) {
+    for (let i = 0; i < len; i++) {
+      const u = i / len, h = y - 7 - (14 + 12 * beat) * u - 5 * sin(u * PI);
+      const w = round(2 + 10 * sin(PI * u) ** .65);
+      p.box(x + dir * i, h - w, 1, w * 2, shade);
+      p.box(x + dir * i, h - w + 1, 1, w * 1.6, i % 4 ? rust : plum);
+      p.box(x + dir * i, h - w, 1, w * (1 - u * .6), rose);
+      p.box(x + dir * i, h - w, 1, 1, apricot);
+    }
+  }
+  fin(62, -1, 28);
+  // Each arm has a separate length, curl and phase. Two pairs trail behind the hood.
+  const tips = [[-45, 28], [-31, 49], [44, 27], [37, 48], [-54, 36], [-18, 61], [9, 63], [50, 36]];
+  for (let j = 0; j < tips.length; j++) {
+    const [dx, dy] = tips[j], back = j < 4, phase = t * 2.1 + j * 2.3;
+    for (let i = 0; i <= 48; i++) {
+      const u = i / 48, curl = u ** 3, a = u * 7 + sin(phase) * .9;
+      const x = 59 + dx * (.26 + .74 * u - .19 * rush) + 10 * curl * sin(a) + 4 * u * sin(phase - u * 4);
+      const h = y + 11 + u * (dy - 11 + rush * 11) - curl * 7 * cos(a);
+      const r = round(1 + 9 * (1 - u) ** 1.5);
+      p.oval(x, h, r + 1, r, shade);
+      p.oval(x, h - 1, r, r, back ? plum : rust);
+      if (!back) {
+        p.box(x - r * .5, h - r, r, 2, rose);
+        if (i % 4 === 0) p.oval(x + r - 1, h + r * .4, 1, 1, apricot);
+      }
+    }
+  }
+  // Pleats fan from the head to a scalloped, translucent edge.
+  for (let j = 0; j < 37; j++) {
+    const half = round(18 + j * (.73 - rush * .35));
+    for (let x = -half; x <= half; x++) {
+      const u = x / half, fold = cos(u * 15 + sin(t) * .55);
+      const edge = 35 - 11 * u * u + 3 * fold + 2 * sin(t * 3 + u * 5);
+      if (j > edge) continue;
+      const lit = fold - u * .44 + ((x * 3 + j * 5) & 3) * .12;
+      p.box(59 + x, y + 9 + j, 1, 1, edge - j < 1 ? apricot : lit > .96 ? rose : lit > .1 ? rust : lit > -.7 ? plum : shade);
+    }
+  }
+  // Mantle shaded in stepped bands, with mottling fixed to the skin.
+  const palette = [shade, plum, '#853955', rust, '#b74452', rose, '#df685c', apricot, '#ffb389'];
+  for (let j = -33; j <= 19; j++) {
+    const v = (j + 7) / 26, w = round((26 - v * 3) * Math.sqrt(1 - v * v));
+    for (let i = -w; i <= w; i++) {
+      const u = i / 29, z = Math.sqrt(Math.max(0, 1 - u * u - v * v));
+      const speck = (i * i * 7 + j * j * 13 + i * j * 5) & 31;
+      const tone = 2 + 3 * z - u * 2.9 - v * 3.6 + (speck === 1 ? 2 : speck < 5 ? -1.3 : 0);
+      p.box(64 - j * .35 + i, y + j, 1, 1, palette[clamp(round(tone), 0, 8)]);
+    }
+  }
+  fin(80, 1, 37);
+  // Hooded eye with a horizontal pupil and a broken rim of reflected light.
+  p.oval(47, y + 3, 10, 8, rust);
+  p.oval(46, y + 3, 8, 6, shade);
+  p.oval(45, y + 2, 6, 4, '#e99a59');
+  p.oval(44, y + 2, 6, 2, ink);
+  p.box(42, y, 2, 1, cream);
+  p.line(38, y - 2, 8, -3, apricot, 2);
+  p.line(46, y - 5, 9, 2, rose, 2);
+  for (let i = 0; i < 8; i++) p.box(56 + i * 3, y + 5 + sin(i * 1.4) * 3, 2, 1, apricot);
+}
+
+// The dock crab has borrowed an old brass diving helmet for a shell.
+function crab(p: Pen, t: number, age: number) {
+  const salute = sin(PI * clamp(age / 1.7)), tick = sin(t * 3);
+  const x = 27 + round(3 * tick), y = 23 - round(salute * 2);
+  for (const dir of sides) {
+    for (let i = 0; i < 3; i++) {
+      const knee = x + dir * (11 + i * 3), h = 31 - i * 2;
+      p.line(x + dir * 7, y + 6, knee - x - dir * 7, h - y - 6, red, 2);
+      p.line(knee, h, 3 * dir, 6 + i - round(sin(6 * t + i)), coral, 2);
+    }
+    const lift = dir < 0 && age < 1.7 ? salute * (10 + 3 * sin(age * 14)) : 0;
+    const claw = x + dir * 18, cy = y - lift;
+    p.line(x + dir * 9, y + 5, dir * 9, -4 - lift, red, 3);
+    p.oval(claw, cy, 4, 4, coral);
+    p.line(claw - 4, cy, 1, -5, peach, 2);
+    p.line(claw + 2, cy, 1, -3 - salute * 3, coral, 2);
+  }
+  p.oval(x, y + 5, 11, 6, red);
+  p.oval(x, y, 12, 10, '#843e32');
+  p.oval(x, y - 2, 11, 10, '#df853b');
+  p.box(x - 4, y - 14, 9, 3, peach);
+  p.box(x - 10, y - 6, 20, 2, cream);
+  p.oval(x, y - 1, 9, 8, peach);
+  p.oval(x, y, 8, 7, ink);
+  p.oval(x, y - 2, 7, 5, '#135375');
+  p.box(x - 5, y - 4, 4, 1, ice);
+  for (const dir of sides) p.box(x + dir * 3 - 1, y, 2, 3, salute > .2 ? cream : glow);
+}
+
+export function sprite(canvas: HTMLCanvasElement, kind: 'oarfish' | 'dumbo' | 'crab') {
+  const pen = new Pen(canvas.getContext('2d')!), paint = { oarfish, dumbo, crab }[kind];
+  let last = -1;
+  return (t: number, age: number) => {
+    const frame = Math.floor(t * 16);
+    if (frame === last) return;
+    last = frame;
+    pen.ctx.clearRect(0, 0, canvas.width, canvas.height);
+    paint(pen, t, age);
+  };
+}

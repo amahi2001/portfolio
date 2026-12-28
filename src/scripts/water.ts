@@ -6,6 +6,7 @@
 // Buffer, dithering and glow approach adapted from Sprite Fusion's
 // pixel-art-vfx (MIT, Copyright (c) 2026 Hugo Duprez; see /assets/licenses).
 import { skyLight } from './sky.ts';
+import { sprite } from './wildlife.ts';
 import type { SolidSub } from './sub-3d.ts';
 import { $, $$, clamp } from './util.ts';
 
@@ -70,7 +71,9 @@ export function startWater(sub: HTMLElement, view: View) {
   const col = new Buffer('color'), light = new Buffer('light');
   const marks = $$('mark'), facts = $$('.facts'), berth = $('.berth img'), dark = $('.dark');
   const turtle = $('.reef .creature'), whale = $('.twilight .creature'), angler = $('.abyss .creature');
-  const sights = [turtle, whale, angler, berth];
+  const oarfish = $<HTMLCanvasElement>('.oarfish'), dumbo = $<HTMLCanvasElement>('.dumbo'), crab = $<HTMLCanvasElement>('.crab');
+  const sights = [turtle, whale, angler, oarfish, dumbo, berth];
+  const swim = sprite(oarfish, 'oarfish'), flap = sprite(dumbo, 'dumbo'), wave = sprite(crab, 'crab');
   let S = 3, BW = 0, BH = 0, on = false, raf = 0, t = 0, t0 = 0;
   const box = (el: HTMLElement) => { const r = el.getBoundingClientRect(); return { x: r.left / S, y: r.top / S, w: r.width / S, h: r.height / S, on: r.bottom > 0 && r.top < innerHeight }; };
   const waterline = () => (innerHeight * .47 - scrollY) / S;
@@ -106,18 +109,35 @@ export function startWater(sub: HTMLElement, view: View) {
   // ── Effects on the page: they are cancelled when the reader moves on ──
   const effects = new Set<Animation>(), hitAt = new Map<HTMLElement, number>();
   const sinceHit = (el: HTMLElement) => t - (hitAt.get(el) ?? -Infinity);
+  // The swimmers drift up through their own stretch of water, away from the reading column.
+  function pass(el: HTMLCanvasElement, paint: typeof swim, range: number) {
+    const offset = (view.depth - Number(el.dataset.pingAt)) / range;
+    if (Math.abs(offset) >= 1) {
+      if (!el.hidden) el.hidden = true;
+      return;
+    }
+    const progress = offset.toFixed(3);
+    if (el.hidden || el.style.getPropertyValue('--swim') !== progress) {
+      el.hidden = false;
+      el.style.setProperty('--swim', progress);
+      el.style.opacity = String(clamp((1 - Math.abs(offset)) * 3));
+    }
+    paint(t, sinceHit(el));
+  }
   function play(el: HTMLElement, frames: Keyframe[], options: KeyframeAnimationOptions) {
     const animation = el.animate(frames, options);
     effects.add(animation);
     animation.onfinish = () => effects.delete(animation);
   }
-  let landing: ReturnType<typeof setTimeout>, flash = 0, docked = false, thumped = false;
+  let landing: ReturnType<typeof setTimeout>, flash = 0, docked = false, welcomed = false;
   const greeted = new Set<HTMLElement>();
   let target: HTMLElement | null = null, readyAt = 0;
+  let hailed = -Infinity, mast = 0;
   let bubbles: Bubble[] = [], pops: { x: number; y: number; r: number; k: number }[] = [], rings: { x: number; y: number; r: number; k: number; speed: number }[] = [];
   let silt: { x: number; y: number; vx: number; vy: number; life: number; max: number; c: number; big: boolean }[] = [], spray: { x: number; y: number; vx: number; vy: number }[] = [];
   function cancel() {
     target = null;
+    hailed = -Infinity;
     lastSignal = -Infinity;
     invite = false;
     release();
@@ -228,15 +248,23 @@ export function startWater(sub: HTMLElement, view: View) {
       const dir = i % 2 ? 1 : -1;
       silt.push({ x: s.x + s.w * (.5 + dir * rand(.1, .45)), y: floor, vx: dir * rand(8, 34), vy: -rand(6, 22), life: 1, max: rand(1.1, 2), c: Math.floor(rand(0, 3)), big: Math.random() < .4 });
     }
-    // The thump and the email pop land once per visit; re-docking only stirs silt.
-    if (!thumped) {
-      thumped = true;
-      const frames = Array.from({ length: 13 }, (_, i) => { const k = (1 - i / 12) ** 2 * 4; return { translate: `${(k * Math.sin(i * 1.7)).toFixed(1)}px ${(k * Math.sin(i * 2.3)).toFixed(1)}px` }; });
-      for (const el of $$('.abyss .ocean, .berth, .traveler')) play(el, frames, { duration: 420, easing: 'linear' });
+    // Push the deck down on contact, then let the supports ring out.
+    const frames = ['0 0', '2px 9px', '-4px -5px', '3px 4px', '-2px -3px', '1px 2px', '0 -1px', '0 0'];
+    for (const el of $$('.abyss .ocean, .berth, .traveler')) {
+      play(el, frames.map(translate => ({ translate })), { duration: 420 });
+    }
+    play(crab, [
+      { transform: 'none', easing: 'ease-out' },
+      { transform: 'translateY(-120%) rotate(-12deg)', offset: .4, easing: 'ease-in' },
+      { transform: 'scale(1.12,.84)', offset: .82, easing: 'ease-out' },
+      { transform: 'none' },
+    ], { duration: 600 });
+    if (!welcomed) {
+      welcomed = true;
       play($('.contact .button'), [{ scale: '1' }, { scale: '1.07' }, { scale: '1' }], { duration: 480, delay: 650, easing: EASE_BACK });
     }
     flash = 1;
-    landing = setTimeout(() => ping(berth), 450);
+    landing = setTimeout(() => ping(berth), 650);
   }
 
   function splash(x: number, y: number, w: number) {
@@ -253,6 +281,12 @@ export function startWater(sub: HTMLElement, view: View) {
   function step(dt: number) {
     t += dt;
     const y = scrollY;
+    pass(oarfish, swim, 210);
+    pass(dumbo, flap, 630);
+    if (view.depth > 2650) {
+      if (crab.hidden) crab.hidden = false;
+      wave(t, sinceHit(berth));
+    } else if (!crab.hidden) crab.hidden = true;
     // Let fast scrolling and chapter jumps pass through without queuing a series of pings.
     if (target && on) {
       if (Math.abs(y - lastY) > innerHeight * 2 * dt) readyAt = t + .18;
@@ -406,6 +440,31 @@ export function startWater(sub: HTMLElement, view: View) {
     }
   }
 
+  function harborReply(wl: number, age: number, behind: (x: number, y: number) => boolean) {
+    // The wash spreads along the surface while the gulls lift off in pairs.
+    for (const side of [-1, 1]) for (let i = 0; i < 3; i++) {
+      const u = (age - i * .13) / 1.2;
+      if (u < 0 || u > 1) continue;
+      for (let j = 0; j < 10; j++) {
+        const x = mast + side * (16 + 45 * u + j);
+        col.dot(x, wl + 3 + i * 2 + Math.sin(j * .5), C.hi, 1 - u);
+      }
+    }
+    for (let i = 0; i < 7; i++) {
+      const u = (age - i * .08) / 2.6;
+      if (u <= 0 || u >= 1) continue;
+      const side = i % 2 ? 1 : -1, flap = Math.sin(32 * u + i);
+      const x = mast + side * (10 + i * 3 + u * (42 + i * 13));
+      const y = wl - 4 - Math.sqrt(u) * (32 + i % 3 * 18) + flap;
+      if (behind(x, y)) continue;
+      for (const wing of [-1, 1]) for (let j = 0; j < 5; j++) {
+        const h = y - Math.sin(j * .78) - flap * j * .64;
+        col.dot(x + wing * j, h + 1, C.ink, 1 - u);
+        col.dot(x + wing * j, h, C.hi, (1 - u) * 2);
+      }
+    }
+  }
+
   function draw() {
     col.clear(); light.clear();
     const { depth } = view, d = depth / view.max, y0 = scrollY / S, wl = waterline(), s = box(sub);
@@ -427,6 +486,7 @@ export function startWater(sub: HTMLElement, view: View) {
       if (p.z === 1 && tw > .3) col.set(x, y + 1, C.snow[0]);
     }
 
+    if (t - hailed < 3.1 && wl > 0) harborReply(wl, t - hailed, behind);
     if (depth < 10) shoal(BW * .77, BH * .72 - y0 * .86, t - lastSignal, behind);
     if (view.onScreen(turtle)) {
       const b = box(turtle);
@@ -559,10 +619,19 @@ export function startWater(sub: HTMLElement, view: View) {
 
   return {
     measure,
+    hail(ferry: HTMLElement) {
+      mast = center(box(ferry)).x;
+      hailed = lastSignal = t;
+      play($('span', ferry), [
+        { transform: 'none' }, { transform: 'translateY(5%) rotate(-3deg)' },
+        { transform: 'translateY(-8%) rotate(2deg)' }, { transform: 'translateY(2%) rotate(-1deg)' },
+        { transform: 'none' },
+      ], { duration: 1100, easing: EASE_OUT });
+    },
     facing: () => facing,
     run(moving: boolean) { on = moving; if (on) go(); else cancel(); },
     aim(el: HTMLElement | null) { target = on && el && !greeted.has(el) ? el : null; readyAt = t + .18; },
-    land(landed: boolean) { docked = landed; target = null; if (!landed) cancel(); else if (on) landing = setTimeout(dock, 350); },
+    land(landed: boolean) { docked = landed; target = null; if (!landed) cancel(); else if (on) dock(); },
     pop(el: HTMLElement) { if (on) el.animate([{ scale: '1' }, { scale: '1.7' }, { scale: '1' }], { duration: 260, easing: EASE_OUT }); },
   };
 }

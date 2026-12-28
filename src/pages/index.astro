@@ -53,6 +53,7 @@ const pitch = p.pitch.split(new RegExp(`(${Object.keys(logos).join('|')})`)).map
           <p class="origin">{p.origin}<span class="clock"></span></p>
           <h1 id="abrar" class="chroma">{p.name}<span class="dot">.</span></h1>
         </div>
+        <button type="button" class="ferry" aria-label="Sound the ferry horn" title="Sound the ferry horn" disabled><span></span></button>
         <div class="surface-intro">
           <p class="lead">{p.lead.map(s => <span><Text text={s} /> </span>)}</p>
           <div class="actions">
@@ -109,7 +110,7 @@ const pitch = p.pitch.split(new RegExp(`(${Object.keys(logos).join('|')})`)).map
         </footer>
       </div>
       <Fragment slot="after">
-        <div class="berth" aria-hidden="true"><img src={berth.src} alt="" width={berth.width} height={berth.height} loading="lazy" /></div>
+        <div class="berth" aria-hidden="true"><img src={berth.src} alt="" width={berth.width} height={berth.height} loading="lazy" /><canvas class="crab" width="56" height="40" hidden></canvas></div>
         <div class="docking-range" aria-hidden="true"></div>
       </Fragment>
     </Zone>
