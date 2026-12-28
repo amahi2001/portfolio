@@ -24,6 +24,7 @@ const C = {
   hi: hex(0xf4fffb), lit: hex(0xbff8e8), rim: hex(0x67c9c4), shade: hex(0x2c7f92),
   snow: [0x4f7f8c, 0x6f9ea5, 0x93bfbd].map(hex), silt: [0x8aa0b4, 0xb8c8d4, 0x6f8296].map(hex),
   core: hex(0xeffffb), glow: hex(0x4de3ff), dim: hex(0x1e6e86), warm: hex(0xffd08b), dock: hex(0x7dffc8),
+  ink: hex(0x07354b), gold: hex(0xf89454), violet: hex(0x948dff), iris: hex(0x6159b4),
 };
 const scale = (c: number, k: number) => (255 << 24 | (c >> 16 & 255) * k << 16 | (c >> 8 & 255) * k << 8 | (c & 255) * k) >>> 0;
 const SHAFTS = [.04, .08, .13].map(k => scale(C.lit, k));
@@ -67,7 +68,9 @@ interface Bubble { x: number; y: number; x0: number; r: number; vy: number; ph: 
 
 export function startWater(sub: HTMLElement, view: View) {
   const col = new Buffer('color'), light = new Buffer('light');
-  const marks = $$('mark'), facts = $$('.facts'), angler = $('.abyss .creature'), berth = $('.berth img'), dark = $('.dark'), sights = [...$$('.creature'), berth];
+  const marks = $$('mark'), facts = $$('.facts'), berth = $('.berth img'), dark = $('.dark');
+  const turtle = $('.reef .creature'), whale = $('.twilight .creature'), angler = $('.abyss .creature');
+  const sights = [turtle, whale, angler, berth];
   let S = 3, BW = 0, BH = 0, on = false, raf = 0, t = 0, t0 = 0;
   const box = (el: HTMLElement) => { const r = el.getBoundingClientRect(); return { x: r.left / S, y: r.top / S, w: r.width / S, h: r.height / S, on: r.bottom > 0 && r.top < innerHeight }; };
   const waterline = () => (innerHeight * .47 - scrollY) / S;
@@ -102,6 +105,7 @@ export function startWater(sub: HTMLElement, view: View) {
 
   // ── Effects on the page: they are cancelled when the reader moves on ──
   const effects = new Set<Animation>(), hitAt = new Map<HTMLElement, number>();
+  const sinceHit = (el: HTMLElement) => t - (hitAt.get(el) ?? -Infinity);
   function play(el: HTMLElement, frames: Keyframe[], options: KeyframeAnimationOptions) {
     const animation = el.animate(frames, options);
     effects.add(animation);
@@ -114,6 +118,7 @@ export function startWater(sub: HTMLElement, view: View) {
   let silt: { x: number; y: number; vx: number; vy: number; life: number; max: number; c: number; big: boolean }[] = [], spray: { x: number; y: number; vx: number; vy: number }[] = [];
   function cancel() {
     target = null;
+    lastSignal = -Infinity;
     invite = false;
     release();
     clearTimeout(landing);
@@ -138,13 +143,14 @@ export function startWater(sub: HTMLElement, view: View) {
 
   const center = (b: ReturnType<typeof box>) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
   const lure = (b: ReturnType<typeof box>) => ({ x: b.x + b.w * .928, y: b.y + b.h * .235 });
-  let lastPing = -Infinity;
+  let lastPing = -Infinity, lastSignal = -Infinity;
   function ping(only?: HTMLElement) {
     // One ping per recoil, so mashing the key or the hull can't restart it mid-squash.
     const now = performance.now();
     if (!on || now - lastPing < 300) return;
     invite = false;
     lastPing = now;
+    lastSignal = t;
     const { x: cx, y: cy } = center(box(sub));
     // Give a ping enough range to reach the whale across a wide screen before it fades.
     const speed = Math.max(150, BW * .8);
@@ -158,7 +164,7 @@ export function startWater(sub: HTMLElement, view: View) {
     // Each creature lights when the ring front reaches it, nearest first.
     for (const el of only ? [only] : sights) {
       const b = view.onScreen(el) && box(el);
-      if (!b || !b.on || hitAt.has(el)) continue;
+      if (!b || !b.on || sinceHit(el) < .9) continue;
       const distance = el === angler ? away(lure(b)) : away(center(b)) - Math.min(b.w, b.h) * .3;
       hitAt.set(el, t + delay(distance));
       greeted.add(el);
@@ -320,7 +326,7 @@ export function startWater(sub: HTMLElement, view: View) {
     }
   }
 
-  function drawBubble({ x: cx, y: cy, r, ph, wob }: Bubble) {
+  function drawBubble({ x: cx, y: cy, r, ph, wob }: Pick<Bubble, 'x' | 'y' | 'r' | 'ph' | 'wob'>) {
     if (r < .9) return col.set(cx, cy, r < .7 ? C.rim : C.lit);
     if (r < 1.5) {
       const x = Math.floor(cx), y = Math.floor(cy);
@@ -349,6 +355,57 @@ export function startWater(sub: HTMLElement, view: View) {
     }
   }
 
+  // The shoal follows a loose oval. Each fish turns a little later than its neighbour.
+  function shoal(cx: number, cy: number, age: number, behind: (x: number, y: number) => boolean) {
+    const span = Math.min(BW * .12, 60);
+    for (let i = 0; i < (BW < 240 ? 7 : 14); i++) {
+      const phase = t * .72 - i * .14, row = i % 3 - 1;
+      let x = cx + Math.cos(phase) * span + Math.sin(i * 2.4) * span * .5;
+      let y = cy + Math.sin(phase * 2 + i * .2) * 7 + row * 9 + Math.cos(i * 4) * 4;
+      // Split above and below the turtle, then ease back into formation.
+      const u = clamp((age - i * .016) / 1.8), dart = 8 * u * (1 - u) ** 2.5;
+      const side = i % 2 ? 1 : -1;
+      x += side * dart * span * .72;
+      y += (row || side) * dart * (13 + i);
+      const dx = x - px, dy = y - py, flee = clamp(1 - Math.hypot(dx, dy) / 36);
+      x += dx * flee * 2; y += dy * flee * 2;
+      x = Math.round(x); y = Math.round(y);
+      if (behind(x - 4, y) || behind(x + 4, y)) continue;
+      const dir = (flee > .1 ? dx : dart > .25 ? side * (.3 - u) : -Math.sin(phase)) > 0 ? 1 : -1;
+      const fin = i % 4 ? C.rim : C.gold, stripe = i % 4 ? C.lit : C.warm;
+      const tail = x - dir * (3 + Math.round(Math.sin(t * 13 + i)));
+      col.set(tail, y - 1, fin); col.set(tail, y + 1, fin);
+      for (let k = -2; k <= 2; k++) col.set(x + k, y, fin);
+      for (let k = -1; k <= 1; k++) {
+        col.set(x + k, y - 1, stripe); col.set(x + k, y + 1, C.shade);
+      }
+      col.set(x + dir, y, C.ink); col.set(x + dir, y - 1, C.hi);
+    }
+  }
+
+  // A bell contracts first. The same pulse travels down the trailing arms.
+  function jelly(x: number, y: number, size: number, phase: number, age: number) {
+    const beat = Math.max(0, Math.cos(phase)) ** 4;
+    const pulse = Math.sin(Math.PI * clamp(age / 1.5));
+    const w = size * (1 - beat * .22), h = size * (.64 + beat * .24);
+    y -= beat * 2 + pulse * size * .8;
+    light.glow(x, y - h * .3, size * 2, C.violet, .16 + pulse * .38);
+    for (let arm = -2; arm <= 2; arm++) {
+      const length = size * (arm % 2 ? 2.5 : 1.7);
+      for (let j = 0; j < length; j++) {
+        const u = j / length, sway = Math.sin(phase * 1.6 + arm - u * 5) * u * size * .42;
+        const bright = Math.abs(age - .48 * u) < .2;
+        col.dot(x + arm * w * .36 + sway, y + j, bright ? C.lit : C.violet, 1 - u * .5);
+      }
+    }
+    for (let i = -Math.floor(w); i <= w; i++) {
+      const height = Math.round(Math.sqrt(1 - (i / w) ** 2) * h);
+      for (let j = 1; j < height; j++) col.dot(x + i, y - j, C.iris, .58);
+      col.set(x + i, y - height, pulse > .35 ? C.hi : C.violet);
+      col.set(x + i, y - Math.round(Math.abs(Math.cos(i * .58))), pulse > .35 ? C.lit : C.violet);
+    }
+  }
+
   function draw() {
     col.clear(); light.clear();
     const { depth } = view, d = depth / view.max, y0 = scrollY / S, wl = waterline(), s = box(sub);
@@ -370,6 +427,28 @@ export function startWater(sub: HTMLElement, view: View) {
       if (p.z === 1 && tw > .3) col.set(x, y + 1, C.snow[0]);
     }
 
+    if (depth < 10) shoal(BW * .77, BH * .72 - y0 * .86, t - lastSignal, behind);
+    if (view.onScreen(turtle)) {
+      const b = box(turtle);
+      shoal(b.x + b.w * .25, b.y - 16, sinceHit(turtle), behind);
+    }
+    if (view.onScreen(whale)) {
+      const b = box(whale), age = sinceHit(whale);
+      for (let i = 0; i < 3; i++) {
+        const phase = t * 2.1 - i * 2, size = (b.w < 50 ? 4 : 9) * (1 - i * .18);
+        const x = b.x + b.w * (.8 - i * .32) + size * .65 * Math.sin(phase * .5);
+        const y = b.y - size * (4 + Math.sin(i * 2) * 2.5) + size * .6 * Math.cos(phase * .5);
+        if (!behind(x, y)) jelly(x, y, size, phase, age - .12 - i * .18);
+      }
+      // A flick of the flukes leaves a rising, widening trail.
+      if (age > 0 && age < 2) for (let i = 0; i < 16; i++) {
+        const u = (age - .12 - i * .018) / 1.5;
+        if (u <= 0 || u >= 1) continue;
+        const x = b.x + b.w * (.84 + Math.cos(i * 2.4) * (.09 + .22 * u)) + Math.sin(i + 6 * u);
+        const y = b.y + b.h * .12 - u * (22 + i * 3);
+        if (!behind(x, y)) drawBubble({ x, y, r: (1 - u) * (1 + i % 4 * .44), ph: i + 4 * u, wob: 0 });
+      }
+    }
     for (const b of bubbles) drawBubble(b);
     if (invite) {
       const k = (t - 2.5) / .6;
@@ -416,17 +495,38 @@ export function startWater(sub: HTMLElement, view: View) {
       if (a.on) {
         const { x, y } = lure(a);
         for (const [r, c] of [[10, C.warm], [3, C.hi]]) light.glow(x, y, r, c, k);
-        const hit = hitAt.get(angler);
-        if (hit !== undefined) {
-          const reply = (t - hit - .1) / .5;
-          ripple(x, y, 4 + reply * 22, reply, C.warm);
+        const age = sinceHit(angler);
+        if (age > 0 && age < 2.2) {
+          // The lure gathers a spiral of plankton, then sends a gold echo back out.
+          const reply = (age - .85) / 1.1, reach = clamp(a.w * .85, 36, 65);
+          ripple(x, y, 4 + reply * reach, reply, C.warm);
+          light.glow(x, y, reach * .46, C.warm, .85 * Math.sin(Math.PI * clamp((age - .35) / 1.1)));
+          for (let i = 0; i < (a.w < 50 ? 12 : 30); i++) {
+            const u = (age - i % 6 * .045) / 1.85;
+            if (u < 0 || u > 1) continue;
+            const color = u < .43 ? C.glow : C.warm;
+            for (let j = 0; j < 4; j++) {
+              const v = u - .009 * j, angle = i * 2.4 + v * 4.2;
+              const r = 2 + Math.abs(v - .43) * 2 * reach * (.55 + i % 5 * .12);
+              const sx = x + Math.cos(angle) * r, sy = y + Math.sin(angle) * r;
+              if (behind(sx, sy)) continue;
+              const fade = clamp(Math.min(u, 1 - u) * 6);
+              col.dot(sx, sy, j ? color : C.hi, fade - j * .23);
+              if (!j) light.glow(sx, sy, 3, color, fade * .4);
+            }
+          }
         }
       }
       if (b.on) light.glow(b.x + b.w * .74, b.y + b.h * .52, b.w * .16, C.warm, .16);
       if (b.on && docked) light.glow(b.x + b.w * .905, b.y + b.h * .05, 8 + flash * 10, C.dock, .45 + .15 * Math.sin(t * 3) + flash * .4);
     }
     for (const [el, hit] of hitAt) {
-      if (t > hit + .9) { el.classList.remove('sonar-lit'); hitAt.delete(el); continue; }
+      // The wake outlasts the lit pose. A fresh ping can still interrupt it.
+      if (t > hit + .9) {
+        el.classList.toggle('sonar-lit', false);
+        if (t > hit + 2.2) hitAt.delete(el);
+        continue;
+      }
       if (t < hit) continue;
       el.classList.add('sonar-lit');
       const b = box(el);
@@ -437,8 +537,10 @@ export function startWater(sub: HTMLElement, view: View) {
     for (const r of rings) {
       const fade = 1 - r.k;
       for (let a = 0; a < TAU; a += .7 / r.r) {
-        const cos = Math.cos(a), sin = Math.sin(a);
-        col.dot(r.x + cos * r.r, r.y + sin * r.r, r.k < .3 ? C.hi : C.lit, fade);
+        const cos = Math.cos(a), sin = Math.sin(a), x = r.x + cos * r.r, y = r.y + sin * r.r;
+        if (x < 0 || x >= BW || y < 0 || y >= BH) continue;
+        if (behind(x, y)) { col.dot(x, y, C.shade, fade * .35); continue; }
+        col.dot(x, y, r.k < .3 ? C.hi : C.lit, fade);
         col.dot(r.x + cos * (r.r - 4), r.y + sin * (r.r - 4), C.rim, fade * .45);
       }
       for (let a = t * .7 % .6; a < TAU; a += .6) light.glow(r.x + Math.cos(a) * r.r, r.y + Math.sin(a) * r.r, 4, C.lit, .35 * fade);

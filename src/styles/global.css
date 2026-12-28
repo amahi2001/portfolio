@@ -39,7 +39,7 @@
     --ruler-w:1.2rem;
     --hull-size:2.7rem;
     --lane:calc(var(--hull-size) + var(--ruler-w) + 2.7rem);
-    --park-y:39svh;
+    --park-y:53svh;
     --launch-x:68vw;
     --dock-size:min(55vw,16rem);
     --dock-left:calc(96vw - var(--dock-size));
@@ -191,20 +191,23 @@ body::after { content:""; position:fixed; inset:0; z-index:10; pointer-events:no
 .surface .landscape { --art-w:max(round(up,100vw,512px),round(up,100svh * 1.5015,512px)); --px:calc(var(--art-w) / 512); inset:0 0 auto; height:100svh; mask-image:linear-gradient(black 76%,transparent); }
 .reef { view-timeline-name:--zone, --at-work;
   --water:#0a4551; --seam:#0a4551; --end:#082b47; --shade:#063140ed; --art:url("../assets/reef.webp"); --fore:url("../assets/reef-fore.webp");
-  --left:74%; --top:40%; --size:clamp(8rem,18vw,18rem); --native:160px; --x0:18%; --x1:-45%; --y0:50%; --y1:-45%; }
+  --left:67%; --top:40%; --size:clamp(8rem,18vw,18rem); --native:160px; --x0:18%; --x1:-45%; --y0:50%; --y1:-45%; }
 .twilight { view-timeline-name:--zone, --at-career;
   --water:#082b47; --seam:#082b47; --end:#07192d; --shade:#0a1938e6; --reading-direction:270deg; --art:url("../assets/twilight.webp"); --fore:url("../assets/twilight-fore.webp");
-  --left:8%; --top:47%; --size:clamp(11rem,28vw,30rem); --native:150px; --x0:18%; --x1:-31%; --y0:58%; --y1:-48%; }
+  --left:8%; --top:36%; --size:clamp(11rem,28vw,30rem); --native:150px; --x0:18%; --x1:-31%; --y0:58%; --y1:-48%; }
 .abyss { view-timeline-name:--zone, --at-server; overflow-x:clip; /* the landing shakes the scene sideways */
   --water:#07192d; --seam:#07192d; --end:#061322; --shade:#06182de8; --art:url("../assets/abyss.webp"); --fore:url("../assets/abyss-fore.webp");
   --left:76%; --top:28%; --size:clamp(8rem,16vw,16rem); --native:128px; --x0:-32%; --x1:16%; --y0:53%; --y1:-43%; }
 @media (width <= 47rem) {
   .surface { --focal-x:.62; }
-  .reef { --focal:72% center; --left:68%; --top:27%; --size:28vw; }
-  .twilight { --focal:30% center; --left:61%; --top:21%; --size:34vw; --x0:-30%; --x1:25%; }
-  .abyss { --focal:76% center; --left:66%; --top:20%; --size:28vw; }
+  .reef { --focal:72% center; --top:19%; }
+  .twilight { --focal:30% center; --top:19%; }
+  .abyss { --focal:76% center; --top:12%; }
   .fore { --fore-h:60; opacity:.75; }
-  .creature { opacity:.26; }
+  /* Share the sub's lane. The ping brings the animal out of the reading shade. */
+  .creature { --size:calc(var(--lane) - 1.8rem); --left:calc(100% - var(--size) - .4rem);
+    --x0:5%; --x1:-9%; width:var(--size); opacity:var(--swim-alpha,.26); }
+  .creature.sonar-lit { --swim-alpha:1; z-index:3; }
   .zone:not(.surface) .ocean::before { z-index:2; background:linear-gradient(90deg,var(--shade) 58%,color-mix(in srgb,var(--shade) 45%,transparent)); }
 }
 
@@ -531,7 +534,7 @@ mark { background:none; color:var(--amber); }
 @keyframes latch { 0%,98% { opacity:0; } to { opacity:1; } }
 @keyframes water-drift { from { transform:translateY(4%); } to { transform:translateY(-4%); } }
 @keyframes swim-past { from { transform:translate(var(--x0),var(--y0)); } to { transform:translate(var(--x1),var(--y1)); } }
-@keyframes recede { 0%,100% { opacity:1; } 26%,82% { opacity:.2; } }
+@keyframes recede { 0%,100% { opacity:1; } 26%,82% { opacity:var(--swim-alpha,.2); } }
 @keyframes rising { from { transform:translateY(8%); } to { transform:translateY(-8%); } }
 @keyframes fore-drift { from { transform:translateY(16%); } to { transform:translateY(-10%); } }
 @keyframes reading-dim { 0%,100% { opacity:0; } 24%,80% { opacity:.5; } }

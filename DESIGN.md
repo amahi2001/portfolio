@@ -16,6 +16,8 @@ Where the Sonar button is hidden, a single ripple around the hull invites a tap.
 
 Links to other pages and files open in a new tab so readers keep their depth. Section jumps stay in this tab and email uses the visitor’s mail app.
 
+Small fish swim in the harbor and over the reef. They scatter around a pointer or a sonar hit, then regroup. A wake rises from the whale’s tail as nearby jellyfish light up in turn. In the dark the lure pulls blue plankton into a spiral and releases them in gold. On phones each animal comes out of the shade in the sub’s lane for its reply.
+
 Work, Career, Lab and Contact in the navigation jump to the reading position. Phones have room for three links, so Lab gives way to Contact there. Contact also counts as reached at the end of the page. The underline follows the chapter below the header, independently of the depth gauge. View work and Contact sit between the headline and the one paragraph below it. Screen readers skip the scenery, the instruments and the depth facts. They hear the same headings and links.
 
 The meter starts at zero and reaches 3,800 m at the bottom. Both the deck and hull use the visible viewport height for their final position. Moving away cancels queued effects. Pause changes to Resume and disables sonar until motion resumes. With reduced motion, the harbor and deck each have a stationary sub.

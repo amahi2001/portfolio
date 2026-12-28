@@ -302,6 +302,10 @@ async function checkReactions(page, touch) {
     await page.locator(zone + ' .log').evaluate(el => el.scrollIntoView({ behavior: 'instant', block: 'start' }));
     const lit = page.locator(zone + ' .creature.sonar-lit');
     await lit.waitFor();
+    assert(await lit.evaluate(el => {
+      const box = el.getBoundingClientRect();
+      return Number(getComputedStyle(el).opacity) > .9 && box.left >= 0 && box.right <= innerWidth;
+    }), zone + ' reaction dimmed or clipped');
     if (animation) assert.equal(await lit.locator('.joint').evaluate(el => getComputedStyle(el).animationName), animation);
     await lit.waitFor({ state: 'detached' });
     // Even after the automatic encounter a hull tap must still work.
