@@ -1,12 +1,23 @@
 ---
 import { profile as p } from '../data/profile';
-const person = {
-  '@context': 'https://schema.org', '@type': 'ProfilePage', url: `${p.site}/`,
-  mainEntity: {
-    '@type': 'Person', '@id': `${p.site}/#abrar`, name: p.name, email: `mailto:${p.email}`,
-    jobTitle: p.role, worksFor: { '@type': 'Organization', name: p.org },
-    alumniOf: { '@type': 'CollegeOrUniversity', name: 'Hunter College' }, sameAs: [p.github, p.linkedin],
-  },
+const url = `${p.site}/`;
+// Every fact here must also be visible on the page; scripts/check.mjs compares them.
+const graph = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    { '@type': 'WebSite', '@id': `${url}#website`, url, name: p.name, alternateName: new URL(url).host },
+    {
+      // Google documents dateModified as a date with a time, so noon UTC stands in for the day.
+      '@type': 'ProfilePage', '@id': `${url}#page`, url, name: p.title, isPartOf: { '@id': `${url}#website` }, dateModified: `${p.updated}T12:00:00Z`,
+      mainEntity: {
+        '@type': 'Person', '@id': `${url}#abrar`, url, name: p.name, email: `mailto:${p.email}`,
+        jobTitle: p.role, worksFor: { '@type': 'Organization', name: p.org },
+        address: { '@type': 'PostalAddress', addressLocality: p.city },
+        alumniOf: { '@type': 'CollegeOrUniversity', name: p.school },
+        knowsAbout: p.topics, sameAs: [p.github, p.linkedin],
+      },
+    },
+  ],
 };
 ---
 <meta charset="utf-8" />
@@ -14,6 +25,7 @@ const person = {
 <meta name="theme-color" content="#071f34" />
 <title>{p.title}</title>
 <meta name="description" content={p.description} />
+<meta name="robots" content="max-image-preview:large" />
 <link rel="canonical" href={`${p.site}/`} />
 <link rel="alternate" type="text/markdown" href="/index.md" title="Markdown version" />
 <link rel="describedby" href="/llms.txt" type="text/plain" />
@@ -21,11 +33,15 @@ const person = {
 <link rel="preload" as="image" href="/assets/surface.webp" fetchpriority="high" />
 <link rel="preload" as="font" href="/assets/pixelify.woff2" type="font/woff2" crossorigin />
 <link rel="preload" as="font" href="/assets/vt323.woff2" type="font/woff2" crossorigin />
+<link rel="preload" as="font" href="/assets/ibm-plex-sans.woff2" type="font/woff2" crossorigin />
 <meta property="og:type" content="website" />
+<meta property="og:site_name" content={p.name} />
 <meta property="og:title" content={p.title} />
 <meta property="og:description" content={p.ogDescription} />
 <meta property="og:url" content={`${p.site}/`} />
-<meta property="og:image" content={`${p.site}/assets/surface.webp`} />
-<meta property="og:image:alt" content="A pixel-art dive beneath New York Harbor" />
+<meta property="og:image" content={`${p.site}/assets/card.png`} />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="Abrar Mahi, AI engineer in New York. Pixel art of a yellow submarine in New York Harbor at sunset." />
 <meta name="twitter:card" content="summary_large_image" />
-<script type="application/ld+json" set:html={JSON.stringify(person)} />
+<script type="application/ld+json" set:html={JSON.stringify(graph)} />

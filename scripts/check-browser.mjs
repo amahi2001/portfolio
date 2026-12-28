@@ -1,0 +1,388 @@
+import assert from 'node:assert/strict';
+import { chromium, webkit, devices } from 'playwright';
+
+const server = Bun.serve({
+  hostname: '127.0.0.1', port: 0,
+  fetch(req) {
+    const { pathname } = new URL(req.url);
+    if (pathname === '/') return new Response(Bun.file('out/index.html'), {
+      headers: { 'Content-Security-Policy': "script-src 'self'; style-src 'self'" },
+    });
+    return new Response(Bun.file('out' + pathname));
+  },
+});
+
+async function scrollFromEnd(page, offset) {
+  await page.evaluate(async offset => {
+    scrollTo({ top: document.documentElement.scrollHeight - innerHeight - offset, behavior: 'instant' });
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  }, offset);
+}
+
+async function checkLanding(page, before) {
+  const { gap, top, height } = await page.evaluate(async () => {
+    // Measure at rest: the impact shakes the deck for 420ms.
+    const shake = document.querySelector('.berth').getAnimations().filter(a => !(a instanceof CSSAnimation));
+    await Promise.allSettled(shake.map(a => a.finished));
+    const pad = document.querySelector('.berth img').getBoundingClientRect();
+    const hull = document.querySelector('.sub').getBoundingClientRect();
+    // The deck is 124 pixels below the top of the 400px-wide sprite.
+    return { gap: pad.top + pad.width * 124 / 400 - hull.bottom, top: pad.top, height: document.documentElement.scrollHeight };
+  });
+  assert(Math.abs(gap) < 2, `Hull missed the deck by ${gap}px`);
+  if (before) {
+    assert(Math.abs(top - before.top) < 1, `Sonar moved the deck by ${top - before.top}px`);
+    assert.equal(height, before.height, 'Sonar changed the document height');
+  }
+  return { top, height };
+}
+
+async function checkLayout(page) {
+  const issues = await page.evaluate(() => {
+    const rect = s => document.querySelector(s).getBoundingClientRect();
+    const issues = [];
+    if (document.documentElement.scrollWidth > innerWidth) issues.push('horizontal overflow');
+    // The landing shakes the scene by up to 4 pixels.
+    const scene = document.querySelector('.abyss .ocean');
+    scene.style.translate = '4px';
+    if (document.documentElement.scrollWidth > innerWidth) issues.push('landing shake widens the page');
+    scene.style.translate = '';
+    for (const el of document.querySelectorAll('.feat, .strip li, .strip a, .sounder')) {
+      if (el.scrollWidth > el.clientWidth + 1) issues.push('clipped ' + el.textContent.trim());
+    }
+    if (rect('.brand').right > rect('.sounder').left || rect('.sounder').right > rect('nav').left ||
+        rect('nav').right > innerWidth) issues.push('header overlap');
+    for (const el of document.querySelectorAll('.brand, nav a, .strip a, .actions a, .controls button')) {
+      if (!el.getClientRects().length) continue;
+      const box = el.getBoundingClientRect();
+      if (box.width < 44 || box.height < 44) issues.push('small target ' + el.textContent);
+    }
+    for (const art of document.querySelectorAll('.landscape')) {
+      // Reduced motion stretches the scene over the whole zone instead.
+      if (getComputedStyle(art.parentElement).position === 'absolute') continue;
+      const short = art.offsetHeight - parseFloat(getComputedStyle(art).backgroundSize) / 512 * 341;
+      if (short > 1) issues.push(`art ${Math.round(short)}px short in ${art.closest('.zone').className}`);
+    }
+    for (const zone of document.querySelectorAll('.twilight, .abyss')) {
+      const band = getComputedStyle(zone, '::before');
+      const text = getComputedStyle(zone.previousElementSibling.querySelector('.walk'));
+      if (parseFloat(band.top) < 0 || Number(band.zIndex) >= Number(text.zIndex)) issues.push('covered text before ' + zone.className);
+    }
+    return issues;
+  });
+  assert.deepEqual(issues, []);
+}
+
+// Runs `fn` with an extra stylesheet, which the page's own CSP allows.
+async function withStyle(page, css, fn) {
+  await page.evaluate(css => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(css);
+    document.adoptedStyleSheets = [sheet];
+  }, css);
+  const result = await fn();
+  await page.evaluate(() => { document.adoptedStyleSheets = []; });
+  return result;
+}
+
+// Compares the opening text with the scenery behind it. Text shadows do not count.
+async function checkContrast(page) {
+  const texts = await page.evaluate(async () => {
+    await Promise.all(document.getAnimations().filter(a => a instanceof CSSTransition).map(a => a.finished));
+    return [['.origin', 4.5], ['.lead', 3], ['.lead mark', 3], ['.surface-intro > p:not([class])', 4.5]].map(([name, min]) => {
+      const el = document.querySelector(name), range = document.createRange();
+      range.selectNodeContents(el);
+      const rects = [...range.getClientRects()].filter(r => r.width > 4 && r.bottom < innerHeight).map(r => [r.x, r.y, r.width, r.height]);
+      return { name, min, color: getComputedStyle(el).color, rects };
+    });
+  });
+  const bare = '.surface-name *, .surface-intro * { color:transparent !important; text-shadow:none !important; transition:none !important; } mark { background:none !important; } .org img { visibility:hidden; }';
+  const shot = await withStyle(page, bare, () => page.screenshot({ scale: 'css' }));
+  const issues = await page.evaluate(async ({ shot, texts }) => {
+    const img = new Image();
+    img.src = 'data:image/png;base64,' + shot;
+    await img.decode();
+    const ctx = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height }).getContext('2d');
+    ctx.drawImage(img, 0, 0);
+    const linear = v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4;
+    const light = ([r, g, b]) => .2126 * linear(r) + .7152 * linear(g) + .0722 * linear(b) + .05;
+    return texts.flatMap(({ name, min, color, rects }) => {
+      const text = light(color.match(/[\d.]+/g).map(Number)), ratios = [];
+      for (const rect of rects) {
+        const { data } = ctx.getImageData(...rect);
+        for (let i = 0; i < data.length; i += 16) {
+          const back = light(data.subarray(i, i + 3));
+          ratios.push(Math.max(text, back) / Math.min(text, back));
+        }
+      }
+      // Skip the worst 5%: plankton and light shafts drift behind the text.
+      const worst = ratios.sort((a, b) => a - b)[Math.floor(ratios.length * .05)];
+      return worst < min ? [`${name} contrast ${worst.toFixed(2)}, needs ${min}`] : [];
+    });
+  }, { shot: shot.toString('base64'), texts });
+  assert.deepEqual(issues, []);
+}
+
+// Puts the ferry mid-screen on its crossing and looks for its pixels.
+async function checkFerry(page) {
+  const clip = await page.evaluate(() => {
+    const ferry = document.querySelector('.ferry'), harbor = getComputedStyle(ferry.parentElement);
+    const art = parseFloat(harbor.backgroundSize), px = art / 512;
+    const [x, y] = harbor.backgroundPosition.split(' ').map(n => parseFloat(n) / 100);
+    const crossing = ferry.getAnimations()[0];
+    crossing.pause();
+    // The sprite's centre is art pixel 202, and the crossing starts 232 pixels to its left.
+    const step = (innerWidth / 2 - (innerWidth - art) * x) / px - 202 + 232;
+    // Its delay is negative, and a negative time would mean "not started", so add a lap.
+    crossing.currentTime = step * 1000 + crossing.effect.getTiming().delay + 572000;
+    const top = ferry.parentElement.getBoundingClientRect().top + (ferry.offsetHeight - px * 341) * y;
+    return { x: innerWidth / 2 - px * 30, y: top + px * 144, width: px * 60, height: px * 21 };
+  });
+  const only = 'body * { visibility:hidden !important; }';
+  const empty = await withStyle(page, only, () => page.screenshot({ clip }));
+  const ferry = await withStyle(page, only + '.ferry { visibility:visible !important; }', () => page.screenshot({ clip }));
+  await page.evaluate(() => document.querySelector('.ferry').getAnimations()[0].play());
+  assert(!ferry.equals(empty), 'Ferry never crosses the visible harbor');
+}
+
+// The night name is as pale as the moon, so the two must not overlap.
+async function checkMoon(page) {
+  const { width, height } = page.viewportSize(), issues = [];
+  for (const [w, h] of [[1280, 720], [1366, 768], [1536, 730], [1920, 1080], [1920, 900], [width, height]]) {
+    await page.setViewportSize({ width: w, height: h });
+    const bright = await page.evaluate(async () => {
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const img = new Image();
+      img.src = '/assets/surface-night.webp';
+      await img.decode();
+      const el = document.querySelector('.surface .landscape'), harbor = getComputedStyle(el), px = parseFloat(harbor.backgroundSize) / 512;
+      const [x, y] = harbor.backgroundPosition.split(' ').map(n => parseFloat(n) / 100);
+      const box = el.getBoundingClientRect(), range = document.createRange();
+      range.selectNodeContents(document.querySelector('#abrar'));
+      const name = range.getBoundingClientRect();
+      const ctx = Object.assign(document.createElement('canvas'), { width: 512, height: 341 }).getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      const { data } = ctx.getImageData(Math.floor((name.x - (box.width - px * 512) * x) / px), Math.floor((name.y - box.top - (box.height - px * 341) * y) / px),
+        Math.ceil(name.width / px), Math.ceil(name.height / px));
+      let bright = 0;
+      for (let i = 0; i < data.length; i += 4) if (data[i] + data[i + 1] + data[i + 2] > 390) bright++;
+      return bright;
+    });
+    // A few stars behind the name are fine. The moon is about 280 pixels.
+    if (bright > 30) issues.push(`moon behind the name at ${w}x${h} (${bright} bright pixels)`);
+  }
+  assert.deepEqual(issues, []);
+}
+
+// The lamp must light the hull after a jump, which fires a single scroll event.
+async function checkLamp(page) {
+  const [dx, dy] = await page.evaluate(async () => {
+    document.querySelector('#contact').scrollIntoView({ behavior: 'instant' });
+    await new Promise(resolve => setTimeout(resolve, 300));
+    const dark = document.querySelector('.dark'), at = dark.getBoundingClientRect(), hull = document.querySelector('.sub').getBoundingClientRect();
+    return [at.left + parseFloat(dark.style.getPropertyValue('--lx')) - (hull.left + hull.width * .6),
+      at.top + parseFloat(dark.style.getPropertyValue('--ly')) - (hull.top + hull.height * .5)];
+  });
+  assert(Math.hypot(dx, dy) < 8, `Lamp is ${Math.round(dx)}, ${Math.round(dy)} px from the hull`);
+}
+
+// Drifting flakes must not land on text, where they read as punctuation.
+async function checkFlakes(page) {
+  await page.evaluate(async () => {
+    document.querySelector('#work').scrollIntoView({ behavior: 'instant' });
+    // Let the last sonar ring fade: it crosses text on purpose. Its 1.5s run on dive.js's clock, which counts at most 50ms a frame.
+    for (let t = 0, last = performance.now(); t < 1.6;) {
+      const now = await new Promise(requestAnimationFrame);
+      t += Math.min(0.05, (now - last) / 1000);
+      last = now;
+    }
+  });
+  const { on, off } = await page.evaluate(() => {
+    const canvas = document.querySelector('.fx.color'), scale = canvas.width / canvas.getBoundingClientRect().width;
+    const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+    const drawn = (x, y, w, h) => {
+      let n = 0;
+      for (let j = Math.max(0, Math.floor(y)); j < Math.min(canvas.height, y + h); j++)
+        for (let i = Math.max(0, Math.floor(x)); i < Math.min(canvas.width, x + w); i++) n += data[(j * canvas.width + i) * 4 + 3] > 0;
+      return n;
+    };
+    let on = 0;
+    const range = document.createRange(), texts = document.createTreeWalker(document.querySelector('#work'), NodeFilter.SHOW_TEXT);
+    while (texts.nextNode()) {
+      range.selectNodeContents(texts.currentNode);
+      for (const r of range.getClientRects()) on += drawn(r.x * scale, r.y * scale, r.width * scale, r.height * scale);
+    }
+    return { on, off: drawn(0, 0, canvas.width, canvas.height) };
+  });
+  assert(off > 0, 'No flakes to check');
+  assert.equal(on, 0, 'Flakes drift over the text');
+}
+
+// Every key phrase turns amber once seen, and flares when a ping passes over it.
+const amber = () => [...document.querySelectorAll('mark')].every(el => getComputedStyle(el).color === 'rgb(255, 208, 139)');
+async function checkMarks(page) {
+  await page.keyboard.press('p');
+  assert(await page.locator('.lead mark').first().evaluate(el => el.getAnimations().some(a => !(a instanceof CSSAnimation || a instanceof CSSTransition))), 'Ping skips the key phrases');
+  assert(!await page.evaluate(amber), 'Key phrases light up before they are seen');
+  await page.evaluate(async () => {
+    for (const el of document.querySelectorAll('mark')) {
+      el.scrollIntoView({ block: 'center', behavior: 'instant' });
+      for (let i = 0; i < 30 && !el.classList.contains('locked'); i++) await new Promise(requestAnimationFrame);
+    }
+    // Leave the deck before the sub lands, and let the page notice.
+    scrollTo({ top: 0, behavior: 'instant' });
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
+  await page.waitForFunction(amber);
+}
+
+async function checkPage(browser, width, height, sky, mode = '') {
+  const page = await browser.newPage({
+    ...(width < 768 ? devices['iPhone 13'] : {}), viewport: { width, height },
+    reducedMotion: mode === 'reduce' ? 'reduce' : 'no-preference', javaScriptEnabled: mode !== 'no-js',
+  });
+  const errors = [];
+  page.on('pageerror', err => errors.push(err.message));
+  page.setDefaultTimeout(8000);
+  try {
+    if (mode === 'fallback' || mode === 'reduce') {
+      await page.addInitScript(() => {
+        const supports = CSS.supports.bind(CSS);
+        CSS.supports = (...args) => !args[0].includes('animation-timeline') && supports(...args);
+      });
+    }
+    if (mode === 'toolbar' || mode === 'fallback' || mode === 'reduce') {
+      // Model a collapsed toolbar, or an engine without scroll timelines.
+      await page.route('**/*.css', async route => {
+        const response = await route.fetch();
+        const css = await response.text();
+        const body = mode === 'toolbar'
+          ? css.replace(/([\d.]+)svh\b/g, (_, n) => Number(n) * height * .009 + 'px')
+          : css.replace(/@supports\s*\(animation-timeline:\s*view\(\)\)/g, '@supports (unknown: test)');
+        assert.notEqual(body, css);
+        await route.fulfill({ response, body });
+      });
+    }
+    await page.goto(new URL('/?sky=' + sky, server.url).href);
+    if (mode === 'no-js') {
+      // With scripting off, WebKit does not run page animation-frame callbacks.
+      await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
+      await page.waitForTimeout(250);
+      const meter = page.locator('.sounder');
+      if (await meter.isVisible()) assert.equal(await meter.evaluate(el => getComputedStyle(el).getPropertyValue('--depth').trim()), '3800');
+      assert(await page.evaluate(amber), 'Key phrases need no script');
+      return;
+    }
+    await page.evaluate(() => document.fonts.ready);
+    const meter = page.locator('.sounder b');
+    assert.equal(await meter.innerText(), '0 m');
+    await page.waitForFunction(sky => (document.documentElement.dataset.sky || 'dusk') === sky, sky);
+    await page.locator('.traveler').evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
+    await checkContrast(page);
+    if (mode !== 'reduce') await checkFerry(page);
+    if (mode === 'reduce') assert(await page.evaluate(amber), 'Key phrases need no motion');
+    else await checkMarks(page);
+    if (sky === 'night' && width >= 1280) await checkMoon(page);
+    if (mode === 'fallback') await checkLamp(page);
+    if (!mode && width >= 768) await checkFlakes(page);
+    await page.evaluate(async () => {
+      scrollTo({ top: 0, behavior: 'instant' });
+      // The lamp check can end on the deck, so let the page notice the sub has left.
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    });
+    const meterLeft = await page.locator('.sounder').evaluate(el => el.getBoundingClientRect().left);
+    for (const hash of ['#work', '#contact']) {
+      const box = await page.locator(`.surface-intro .actions a[href="${hash}"]`).boundingBox();
+      assert(box.y + box.height <= height, 'Opening action below the fold');
+    }
+    if (mode === 'toolbar') {
+      await page.locator('.surface-intro .actions a[href="#work"]').click();
+      await page.waitForFunction(() => {
+        const start = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop);
+        return Math.abs(document.querySelector('#work').getBoundingClientRect().top - start) < 2;
+      });
+      await page.evaluate(async () => {
+        // A jump made mid-glide lands the leftover pixels too low.
+        for (let y = -1; y !== scrollY;) { y = scrollY; await new Promise(resolve => setTimeout(resolve, 100)); }
+      });
+      assert.equal(await page.locator('nav [aria-current]').getAttribute('href'), '#work');
+    }
+    await scrollFromEnd(page, 4);
+    assert.match(await meter.innerText(), /^3,79\d m$/);
+    assert.equal(await page.locator('.sub.landed').count(), 0);
+    // Browser zoom can leave a fraction of a pixel that no scroll reaches.
+    await scrollFromEnd(page, 1);
+    assert.equal(await meter.innerText(), '3,800 m');
+    await scrollFromEnd(page, 0);
+    assert.equal(await meter.innerText(), '3,800 m');
+    const shift = await page.locator('.sounder').evaluate((el, left) => el.getBoundingClientRect().left - left, meterLeft);
+    assert(Math.abs(shift) < 1, `Header moved ${shift}px between zones`);
+    assert.equal(await page.locator('nav [aria-current]').getAttribute('href'), '#contact');
+    await checkLayout(page);
+    if (mode === 'reduce') {
+      assert(await page.locator('.berth').evaluate(el => {
+        const sub = getComputedStyle(el, '::before');
+        return sub.backgroundImage.includes('sub.webp') && Math.abs(parseFloat(sub.top) + parseFloat(sub.height) - el.offsetWidth * .31) < 2;
+      }), 'Missing static sub on deck');
+      assert(await page.locator('.sub').evaluate(el => el.getBoundingClientRect().bottom < 0));
+      return;
+    }
+    const before = await checkLanding(page);
+    if (mode === 'depart') {
+      await scrollFromEnd(page, 500);
+      // Wait through the original 350ms impact and 450ms sonar delays.
+      await page.waitForTimeout(1100);
+      assert.equal(await page.locator('.sonar-lit').count(), 0);
+      assert.equal(await page.locator('.contact .button').evaluate(el => el.getAnimations().length), 0);
+      return;
+    }
+    const pulse = page.locator('.berth img.sonar-lit');
+    await pulse.waitFor();
+    await checkLanding(page, before);
+    await pulse.waitFor({ state: 'detached' });
+    await checkLanding(page, before);
+    await page.locator('.hold').click();
+    assert.equal(await page.locator('.hold .word').textContent(), 'Resume');
+    assert(await page.locator('.ping').isDisabled());
+    if (sky === 'night') assert.equal(await page.locator('.lit.a').evaluate(el => getComputedStyle(el).animationPlayState), 'paused');
+    await page.keyboard.press('p');
+    assert.equal(await page.locator('.sub').evaluate(el => el.getAnimations().length), 0);
+    await page.locator('.hold').click();
+    assert(await page.locator('.ping').isEnabled());
+    await scrollFromEnd(page, 4);
+    assert.equal(await page.locator('.sub.landed').count(), 1, 'Small bounce re-armed the landing');
+  } finally {
+    await page.close();
+    assert.deepEqual(errors, []);
+  }
+}
+
+const tests = [
+  [320, 568, 'day'], [390, 844, 'night', 'toolbar'], [360, 672, 'day', 'toolbar'], [402, 874, 'night'], [414, 896, 'dawn', 'depart'],
+  [768, 1024, 'dusk'], [900, 700, 'day'], [1440, 900, 'night'], [390, 844, 'day', 'fallback'],
+  [390, 844, 'day', 'reduce'], [390, 844, 'dusk', 'no-js'],
+];
+let failed = 0;
+
+async function checkEngine(engine) {
+  const browser = await engine.launch(), queue = [...tests];
+  // Three pages at a time: more would slow the animations the checks wait for.
+  await Promise.all([1, 2, 3].map(async () => {
+    for (let test; test = queue.shift();) {
+      const name = [engine.name(), ...test].join(' ');
+      try {
+        await checkPage(browser, ...test);
+        console.log('ok  ', name);
+      } catch (err) {
+        failed++;
+        console.error('FAIL', name + '\n' + err.message);
+      }
+    }
+  }));
+  await browser.close();
+}
+
+await Promise.all([webkit, chromium].map(checkEngine));
+server.stop(true);
+console.log(`${tests.length * 2 - failed} of ${tests.length * 2} pages passed`);
+process.exit(failed ? 1 : 0);

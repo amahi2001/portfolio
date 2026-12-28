@@ -7,11 +7,13 @@
     "preview": "bun --bun astro preview --host 0.0.0.0 --port 3000",
     "check": "bun --bun astro check",
     "test": "bun run build && bun scripts/check.mjs",
+    "test:browser": "bun run build && bun scripts/check-browser.mjs",
     "start": "python3 -m http.server 3000 --bind 0.0.0.0 --directory out"
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",
     "astro": "7.4.13",
+    "playwright": "1.66.0",
     "typescript": "6.0.3"
   },
   "packageManager": "bun@1.4.4",

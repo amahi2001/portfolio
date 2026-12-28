@@ -3,26 +3,30 @@ export const profile = {
   name: 'Abrar Mahi',
   role: 'Member of Technical Staff',
   org: 'Squirro',
+  city: 'New York',
+  school: 'Hunter College',
+  // Topics for search engines. Each word must appear on the page.
+  topics: ['Applied AI', 'Generative AI', 'AI agents', 'AI search', 'Document extraction', 'Graph RAG', 'MCP', 'NixOS'],
+  // Change this by hand when the content changes, not on every release. It dates the page, index.md, llms.txt, the sitemap and the structured data.
+  updated: '2026-12-27',
   email: 'amahi2001@gmail.com',
   site: 'https://amahi.dev',
   github: 'https://github.com/amahi2001',
   linkedin: 'https://www.linkedin.com/in/abrarmahi/',
   lab: 'https://github.com/amahi2001/abrar-homeserver',
-  ptk: 'https://github.com/amahi2001/python-token-killer',
   title: 'Abrar Mahi | Applied AI engineer, New York',
-  description: 'Abrar Mahi is a Member of Technical Staff at Squirro in New York. He builds document AI and agents that show their work, has deployed enterprise search with 14,000+ users, wrote ptk (76% fewer LLM tokens), and runs a NixOS lab for coding agents.',
-  ogDescription: 'Document AI that cites its sources, a library that cuts LLM tokens by 76%, and a NixOS lab at the bottom of the sea. A portfolio from New York.',
-  lead: 'I build AI that reads the documents companies actually run on, and makes it show its work.',
-  intro: 'Member of Technical Staff at Squirro. Before that: LlamaIndex, The New York Public Library and NASA Goddard. After hours I run a NixOS lab where coding agents get their own dev boxes. You’re reading this page on it.',
-  // Each claim links down to the card that backs it.
-  stats: [
-    ['14,000+', 'users across four Squirro deployments I shipped', 'on-record'],
-    ['76%', 'fewer LLM tokens with my open-source library', 'ptk'],
-    ['15+', 'enterprise GenAI proofs of concept', 'graph-rag'],
-  ],
-  workIntro: 'Biggest catch first.',
-  careerIntro: 'Since 2022: from satellite retrievals to the documents enterprises bet money on.',
+  // 160 characters at most, or search results cut it off.
+  description: 'Abrar Mahi is an applied AI engineer in New York who has built agents and search for 30+ organizations and 14,000+ users. Member of Technical Staff at Squirro.',
+  ogDescription: 'Agents and AI search, taken from first demo to production in finance, government and manufacturing. Member of Technical Staff at Squirro, New York.',
+  // `**phrase**` is a key phrase: amber on the page, bold in Markdown. Four on the whole page is enough. One sentence per line in the lead.
+  lead: ['I’ve built AI for **30+ organizations** and **14,000+ users**.'],
+  pitch: 'I’m an applied AI engineer in New York. I take agents and AI search **from first demo to production** in finance, government and manufacturing. I’m a Member of Technical Staff at Squirro, and before that I worked at LlamaIndex, The New York Public Library and NASA Goddard.',
+  careerIntro: 'From NASA satellite data to enterprise AI.',
   education: ['Hunter College, CUNY', 'BA in Computer Science, minor in Mathematics. Magna cum laude with departmental honors, 2023.'],
-  labIntro: 'My old gaming PC, rebuilt as a single NixOS flake. I declare every service below in code, so I can rebuild the whole machine from one repository.',
-  contact: 'If you’re building agents that have to be right about documents, or you want to compare notes on running them on your own metal, I’d like to hear from you.',
+  labIntro: 'My old gaming PC, rebuilt as a server. I declare every service below in one NixOS repository, so I can rebuild the whole machine from it.',
+  labLink: 'View my NixOS server configuration',
+  origin: 'New York Harbor, 40.67° N 74.04° W',
+  colophon: 'Built with Claude and a lot of arguing. Served from the box at the bottom of this page.',
 } as const;
+
+export const updatedText = new Date(profile.updated).toLocaleDateString('en-US', { dateStyle: 'medium', timeZone: 'UTC' });

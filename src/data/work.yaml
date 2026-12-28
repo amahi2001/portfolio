@@ -1,45 +1,61 @@
-# The catch, biggest first: one headline feat, then ranked one-line rows.
-# `short` labels the links from the career section back to each entry.
-- id: on-record
+# The catch: shipped agents, then search at scale, then demos. `group` opens a new part.
+# Each fact appears once on the page: a row leads with its figure and unit, and the line says how the agent works.
+# `**phrase**` marks a key phrase. Four on the whole page is enough. Name clients by sector only.
+- id: service-email
   order: 0
-  short: On the record
-  catch: { value: "14,000+", label: "users on enterprise search I took to production at Squirro" }
-  title: On the record
-  line: Four deployments with public case studies. Most of my clients never got one.
+  group: Shipped agents
+  catch: { prefix: up to, value: "82%", label: less time per case }
+  title: Service email for a retirement provider
+  line: Reads incoming service emails, finds the right contract and updates the case in Salesforce.
+  link: { href: "https://squirro.com/accelerating-sales-cycles-unlocking-cash-flow-gains", text: Read the case study }
+- id: proposals
+  order: 1
+  catch: { value: "15", label: minutes to a first draft }
+  title: Investment proposals for a development bank
+  line: Researches and drafts from an approved concept note, with its sources cited. Deployed at the bank.
+- id: manuals
+  order: 2
+  catch: { prefix: about, value: "90%", label: correct answers in testing }
+  title: Answers from semiconductor service manuals
+  line: Our team’s agent reads technical manuals, service records and a knowledge graph. **Live with users**.
+- id: extraction
+  order: 3
+  catch: { value: "100+", label: setups tested for one client }
+  title: Document extraction that tunes itself
+  line: At LlamaIndex I built a loop that rewrites the extraction prompt, keeps only changes that beat the baseline and checks the gains on documents it has not seen.
+  link: { href: "https://watch.getcontrast.io/register/llamaindex-building-document-processing-pipelines-for-agentic-workflows", text: Watch my talk on extraction }
+- id: on-record
+  order: 4
+  group: Search at scale
+  title: Search at scale
+  line: Three Squirro deployments with public case studies.
   ledger:
     - figure: "10,000"
       who: legislative research users
       note: 1,500+ queries a day
       href: "https://squirro.com/enhancing-legal-research"
     - figure: "3,300"
-      who: Henkel R&D users
-      note: 94% satisfaction
+      who: R&D search users
+      note: 94% satisfaction, global manufacturer
       href: "https://squirro.com/semantic-enterprise-search-for-manufacturing"
-    - figure: 82%
-      prefix: up to
-      who: faster case fixes
-      note: retirement services, from the first pitch
-      href: "https://squirro.com/accelerating-sales-cycles-unlocking-cash-flow-gains"
     - figure: "900"
       who: client advisors
       note: asset manager
       href: "https://squirro.com/squirro-blog/ai-use-case-empowering-900-client-advisors-in-asset-management-with-generative-employee-agents"
-- id: graph-rag
-  order: 1
-  short: Graph RAG
-  catch: { value: "15+" }
-  title: Proofs of concept for banks, payment networks and chipmakers
-  line: At Squirro, my Graph RAG demo won paid PoCs and became the house pattern.
-- id: extraction
-  order: 2
-  short: Extraction
-  catch: { value: "p. 9" }
-  title: Extraction that cites its page
-  line: At LlamaIndex, document agents that tie every extracted field to the page it came from.
-  link: { href: "https://watch.getcontrast.io/register/llamaindex-building-document-processing-pipelines-for-agentic-workflows", text: Watch the talk }
-- id: agents
-  order: 3
-  short: Agents
-  catch: { value: "40%", approx: true }
-  title: More accurate data than the manual workflow
-  line: LangChain and MCP agents for data providers, Salesforce and web research at Squirro.
+- id: demos
+  order: 5
+  group: Some other cool agents I built
+  title: Some other cool agents I built
+  demos:
+    - name: Wealth advisor
+      line: Checks holdings and live prices, then drafts the client email against a FINRA checklist.
+    - name: Derivatives analyst
+      line: Answers questions about US derivatives exposure from Treasury data, with DuckDB and MCP.
+    - name: Graph RAG
+      line: Compares funds for an investment bank. A retailer’s version won a paid pilot.
+    - name: Country research
+      line: Runs one sub-agent per country in parallel, then writes one cited comparison.
+    - name: Regulatory map
+      line: Shows which business functions each new regulation affects.
+    - name: Contract deadlines
+      line: Finds payment dates in contracts and emails the finance team.

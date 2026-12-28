@@ -7,6 +7,43 @@ const sdt = CSS.supports('animation-timeline: view()');
 if (!sdt && !reduce) html.classList.add('no-sdt');
 
 const $ = (s, el = document) => el.querySelector(s);
+
+// The harbor keeps New York time: dawn, day, dusk (the art as drawn) or night.
+// ponytail: sunrise and sunset are a cosine over the year, good to ~20 minutes;
+// swap in a solar calculation if the sky ever needs to be exact. `?sky=night`
+// previews a look.
+const timeZone = 'America/New_York';
+const localTime = new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', minute: '2-digit' });
+const solarTime = new Intl.DateTimeFormat('en-US', { timeZone, hourCycle: 'h23', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' });
+// The ferry's place on its 572 s crossing comes from the clock, so a reload does not reset it.
+$('.ferry')?.style.setProperty('--ferry-at', `${-(Date.now() / 1000 % 572)}s`);
+const asked = new URLSearchParams(location.search).get('sky');
+const clock = $('.clock');
+let sky, clockTimer, skyLight = 0.8;
+function updateClock() {
+  clearTimeout(clockTimer);
+  if (document.hidden) return;
+  const now = new Date();
+  clock.textContent = localTime.format(now);
+  clockTimer = setTimeout(updateClock, 60000 - now.getTime() % 60000);
+  const nyc = Object.fromEntries(solarTime.formatToParts(now).map(p => [p.type, +p.value]));
+  const hour = nyc.hour + nyc.minute / 60, winter = Math.cos(((nyc.month - 1) * 30.4 + nyc.day + 10) / 365 * Math.PI * 2);
+  const sunrise = 6.35 + 0.95 * winter, sunset = 18.5 - 2 * winter;
+  const next = ['dawn', 'day', 'dusk', 'night'].includes(asked) ? asked
+    : hour < sunrise - 0.75 || hour >= sunset + 0.75 ? 'night' : hour < sunrise + 1 ? 'dawn' : hour < sunset - 1 ? 'day' : 'dusk';
+  if (next === sky) return;
+  sky = next;
+  skyLight = { dawn: 0.7, day: 1, dusk: 0.8, night: 0.3 }[sky];
+  if (sky === 'dusk') {
+    delete html.dataset.sky;
+  } else {
+    const art = new Image();
+    art.onload = () => { if (sky === next) html.dataset.sky = next; };
+    art.src = `/assets/surface-${next}.webp`;
+  }
+}
+document.addEventListener('visibilitychange', updateClock);
+updateClock();
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const fmt = new Intl.NumberFormat('en-US');
@@ -20,7 +57,7 @@ const depthOut = $('.sounder b');
 const nameOut = $('.zone-name');
 const pips = $$('.pips i');
 const ruler = $('.ruler');
-const navLinks = $$('nav a');
+const chapters = $$('nav a').map(link => ({ link, el: $(link.hash) }));
 const sub = $('.sub');
 const surface = $('.surface');
 const dockRange = $('.docking-range');
@@ -53,12 +90,15 @@ if (h1 && !reduce) {
   text.replaceWith(wrap);
 }
 
-let geo = {}, vh = innerHeight;
+let geo = {}, vh = innerHeight, lines = [];
 const top = el => el.getBoundingClientRect().top + scrollY;
 function measure() {
   vh = innerHeight;
   const max = Math.max(1, document.documentElement.scrollHeight - vh);
   zones.forEach(z => { z.top = top(z.el); z.h = z.el.offsetHeight; });
+  const header = $('.helm').offsetHeight;
+  // Contact is too short to reach the reading position, so the end of the page counts too.
+  chapters.forEach(c => { c.start = Math.min(top(c.el) - header - 24, max - 2); });
   const sTop = top(surface), sBot = sTop + surface.offsetHeight;
   const dTop = top(dockRange), dH = dockRange.offsetHeight;
   geo = {
@@ -67,6 +107,16 @@ function measure() {
     launch: y => (y - sTop) / (sBot - 0.04 * vh - sTop),
     dock: y => (y - (dTop - vh)) / dH,
   };
+  // Every line of text, in page pixels, for the flakes to pass behind.
+  lines = [];
+  const range = document.createRange();
+  for (const walk of $$('.walk')) {
+    const texts = document.createTreeWalker(walk, NodeFilter.SHOW_TEXT);
+    while (texts.nextNode()) {
+      range.selectNodeContents(texts.currentNode);
+      for (const r of range.getClientRects()) lines.push({ x: r.left, y: r.top + scrollY, w: r.width, h: r.height });
+    }
+  }
   rulerH = ruler.clientHeight;
   // Ruler ticks where each zone begins, plus the floor.
   $$('.tick', ruler).forEach(t => t.remove());
@@ -78,33 +128,57 @@ function measure() {
     t.style.top = clamp((y - vh * 0.6) / max, 0.02, 0.97) * 100 + '%';
     ruler.append(t);
   });
+  ticks = $$('.tick', ruler).map(t => [t, t.offsetTop]);
 }
 
 let depth = 0, zoneIndex = 0, lastZone = 0;
+let activeChapter = null;
 const EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)', EASE_BACK = 'cubic-bezier(0.34, 1.56, 0.64, 1)';
-const vignette = $('.vignette'), you = $('.ruler .you'), hold = $('.hold');
-let rulerH = 0;
+const vignette = $('.vignette'), you = $('.ruler .you'), hold = $('.hold'), dark = $('.dark');
+let lamp = '';
+let rulerH = 0, ticks = [];
 // Still water: a per-visitor preference that pauses idle loops and effects.
 const store = { get: () => { try { return localStorage.getItem('still') === '1'; } catch { return false; } }, set: v => { try { localStorage.setItem('still', v ? '1' : '0'); } catch {} } };
+const sonar = $('.ping');
 const setStill = on => {
   html.classList.toggle('still', on);
-  hold.setAttribute('aria-pressed', String(on));
+  const action = on ? 'Resume' : 'Pause';
+  hold.title = action + ' animations';
+  $('.word', hold).textContent = action;
   $('.glyph', hold).textContent = on ? '▶' : '❚❚';
+  sonar.disabled = on;
 };
 setStill(store.get());
-hold.addEventListener('click', () => { const on = !html.classList.contains('still'); setStill(on); store.set(on); if (!on) start?.(); });
+hold.addEventListener('click', () => {
+  const on = !html.classList.contains('still');
+  setStill(on);
+  store.set(on);
+  if (on) cancelEffects();
+  else start?.();
+});
 const lively = () => !reduce && !html.classList.contains('still');
 // --p restyles every child of the element it's set on, so write only on change:
 // zones above or below the viewport sit at 0 or 1 and are left alone.
 const lastP = new Map();
 const setP = (el, p) => { const v = p.toFixed(4); if (el && lastP.get(el) !== v) { lastP.set(el, v); el.style.setProperty('--p', v); } };
 function update() {
-  const y = scrollY, line = y + vh * 0.6;
+  const y = clamp(scrollY, 0, geo.max), line = y + vh * 0.6;
   zoneIndex = 0;
   zones.forEach((z, i) => { if (line >= z.top) zoneIndex = i; });
   const z = zones[zoneIndex];
-  depth = z.a + (z.b - z.a) * clamp((line - z.top) / z.h);
-  if (y >= geo.max - 2) depth = MAX;
+  // The 60% sight line cannot reach the first or last part of the document.
+  const from = zoneIndex === 0 ? 0 : z.top - vh * 0.6;
+  const to = zoneIndex === zones.length - 1 ? geo.max : zones[zoneIndex + 1].top - vh * 0.6;
+  depth = z.a + (z.b - z.a) * clamp((y - from) / (to - from));
+  // Browser zoom rounds the page height, so the last pixel can be out of reach.
+  if (geo.max - y <= 2) depth = MAX;
+  const current = chapters.findLast(c => y >= c.start);
+  if (current !== activeChapter) {
+    activeChapter?.link.removeAttribute('aria-current');
+    current?.link.setAttribute('aria-current', 'location');
+    activeChapter = current;
+  }
+  updateDock(geo.max - y);
   depthOut.textContent = fmt.format(Math.round(depth)) + ' m';
   nameOut.textContent = z.name;
   pips.forEach((p, i) => { p.classList.toggle('on', i < zoneIndex); p.classList.toggle('here', i === zoneIndex); });
@@ -112,21 +186,40 @@ function update() {
   lastZone = zoneIndex;
   // Fixed layers get their own writes: no inherited variables, no page-wide restyle.
   vignette.style.opacity = (depth / MAX).toFixed(3);
-  you.style.transform = `translateY(${(clamp(geo.root(y), 0.02, 0.97) * rulerH).toFixed(1)}px) translateY(-50%)`;
+  const youY = clamp(geo.root(y), 0.02, 0.97) * rulerH;
+  you.style.transform = `translateY(${youY.toFixed(1)}px) translateY(-50%)`;
+  // A tick steps aside while the marker sits on it, so the two never overprint.
+  ticks.forEach(([t, top]) => t.classList.toggle('under', Math.abs(top - youY) < 14));
   if (html.classList.contains('no-sdt')) {
     fallback.forEach(([el, f]) => setP(el, clamp(f()(y))));
     zones.forEach(z => setP(z.el, clamp((y + vh - z.top) / (z.h + vh))));
-    const ids = ['', 'work', 'career', 'server'];
-    navLinks.forEach(a => a.classList.toggle('here', a.hash === '#' + ids[zoneIndex]));
+  }
+  // The lamp rides with the hull, including the run in to the berth, so it is
+  // measured after the hull has moved.
+  if (dark && zoneIndex === zones.length - 1) {
+    const r = sub.getBoundingClientRect(), o = dark.getBoundingClientRect();
+    const at = `${Math.round(r.left + r.width * 0.6 - o.left)}px ${Math.round(r.top + r.height * 0.5 - o.top)}px`;
+    if (at !== lamp) { lamp = at; const [x, y2] = at.split(' '); dark.style.setProperty('--lx', x); dark.style.setProperty('--ly', y2); }
   }
 }
+
+// Sonar lock: each key phrase lights up once, when it is comfortably in view.
+const marks = $$('mark');
+const lock = (el, wait = 0) => { if (el.classList.contains('locked')) return; el.style.setProperty('--wait', wait + 's'); el.classList.add('locked'); };
+const spotter = new IntersectionObserver(entries => entries.filter(e => e.isIntersecting).forEach((e, i) => {
+  spotter.unobserve(e.target);
+  // The opening waits for the console to power up.
+  lock(e.target, i * 0.18 + (performance.now() < 1500 ? 0.8 : 0));
+}), { rootMargin: '0px 0px -6% 0px', threshold: 1 });
+marks.forEach(el => spotter.observe(el));
 
 let queued = false;
 const onScroll = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; update(); }); } };
 addEventListener('scroll', onScroll, { passive: true });
 addEventListener('resize', () => { measure(); update(); resize(); });
-addEventListener('load', () => { measure(); update(); });
-measure(); update();
+// Late fonts can reflow a chapter after load without resizing the viewport.
+const layout = new ResizeObserver(() => { measure(); update(); });
+zones.forEach(z => layout.observe(z.el));
 
 console.log('%c amahi.dev %c you found the engine room. the sub, the sonar and this page: github.com/amahi2001/portfolio',
   'background:#ffd08b;color:#071b2d;font-weight:700', 'color:#a7f8dc');
@@ -245,29 +338,64 @@ function drawShafts(sun, top) {
   }
 }
 
-const RING_SPEED = 150, unlit = new Map();
+const RING_SPEED = 150;
+const effects = new Set();
+function play(el, frames, options) {
+  const animation = el.animate(frames, options);
+  effects.add(animation);
+  animation.onfinish = () => effects.delete(animation);
+}
+
+let dockTimer;
+function cancelEffects() {
+  clearTimeout(dockTimer);
+  for (const animation of effects) animation.cancel();
+  effects.clear();
+  for (const el of litUntil.keys()) el.classList.remove('sonar-lit');
+  litUntil.clear();
+  rings.length = silt.length = flash = 0;
+}
+
+function updateDock(remaining) {
+  // A small bounce at the bottom should not re-arm the landing.
+  const landed = remaining <= (docked ? 12 : 2);
+  if (landed === docked) return;
+  docked = landed;
+  sub.classList.toggle('landed', landed);
+  if (!landed) cancelEffects();
+  else if (lively()) dockTimer = setTimeout(dock, 350);
+}
+
 let lastPing = 0;
 function ping() {
+  if (!lively()) return;
   // One ping per recoil, so mashing the key or the hull can't restart it mid-squash.
   const now = performance.now();
   if (now - lastPing < 300) return;
   lastPing = now;
   const s = box(sub), cx = s.x + s.w * 0.5, cy = s.y + s.h * 0.5;
   // Hull recoil: squash on the pulse, overshoot, settle.
-  if (lively()) sub.animate([{ scale: '1' }, { scale: '1.08 0.92' }, { scale: '0.97 1.04' }, { scale: '1' }], { duration: 300, easing: EASE_OUT });
+  play(sub, [{ scale: '1' }, { scale: '1.08 0.92' }, { scale: '0.97 1.04' }, { scale: '1' }], { duration: 300, easing: EASE_OUT });
   rings.push({ x: cx, y: cy, r: 2, k: 0 });
+  // Sonar shows the whole room for a moment, then the dark closes back in.
+  if (dark && zoneIndex === zones.length - 1) play(dark, [{ opacity: 0.2, offset: 0 }], { duration: 1600, easing: 'ease-in' });
   // Each creature lights when the ring front reaches it, nearest first.
   for (const el of $$('.creature, .berth img')) {
     const b = box(el);
     if (!b.on) continue;
     const reach = Math.max(0, Math.hypot(b.x + b.w / 2 - cx, b.y + b.h / 2 - cy) - Math.min(b.w, b.h) * 0.3);
-    setTimeout(() => {
-      el.classList.add('lit'); litUntil.set(el, t + 0.9);
-      clearTimeout(unlit.get(el)); unlit.set(el, setTimeout(() => el.classList.remove('lit'), 900));
-    }, Math.min(1400, reach / RING_SPEED * 1000));
+    litUntil.set(el, t + Math.min(1.4, reach / RING_SPEED) + 0.9);
+  }
+  // Key phrases flare as the ring passes over them.
+  for (const el of marks) {
+    const b = box(el);
+    if (!b.on) continue;
+    lock(el);
+    play(el, [{ color: '#f4fffb', textShadow: '0 0 14px #a7f8dc', offset: 0 }], {
+      delay: Math.min(1.4, Math.hypot(b.x + b.w / 2 - cx, b.y + b.h / 2 - cy) / RING_SPEED) * 1000, duration: 900, easing: 'ease-out' });
   }
 }
-$('.ping').addEventListener('click', () => ping());
+sonar.addEventListener('click', ping);
 addEventListener('pointerdown', e => {
   const r = sub.getBoundingClientRect();
   if (e.clientX > r.left - 12 && e.clientX < r.right + 12 && e.clientY > r.top - 12 && e.clientY < r.bottom + 12) ping();
@@ -292,22 +420,22 @@ function splash(x, y, w) {
 // takes a small decaying thump, the berth lamp lights, and the email
 // button pops once. Juice sized to a large event, but no flashing.
 function dock() {
+  if (!docked || !lively()) return;
   const s = box(sub), floor = s.y + s.h * 0.92;
-  if (lively()) {
-    for (let i = 0; i < 44; i++) {
-      const dir = i % 2 ? 1 : -1, sp = rand(8, 34);
-      silt.push({ x: s.x + s.w * (0.5 + dir * rand(0.1, 0.45)), y: floor, vx: dir * sp, vy: -rand(6, 22), life: 1, max: rand(1.1, 2), c: Math.floor(rand(0, 3)), s: Math.random() < 0.4 ? 2 : 1 });
-    }
-    // The thump and the email pop land once per visit; re-docking only stirs silt.
-    if (thumped) { flash = 1; return void setTimeout(ping, 450); }
+  for (let i = 0; i < 44; i++) {
+    const dir = i % 2 ? 1 : -1, sp = rand(8, 34);
+    silt.push({ x: s.x + s.w * (0.5 + dir * rand(0.1, 0.45)), y: floor, vx: dir * sp, vy: -rand(6, 22), life: 1, max: rand(1.1, 2), c: Math.floor(rand(0, 3)), s: Math.random() < 0.4 ? 2 : 1 });
+  }
+  // The thump and the email pop land once per visit; re-docking only stirs silt.
+  if (!thumped) {
     thumped = true;
     const frames = [];
     for (let i = 0; i <= 12; i++) { const k = (1 - i / 12) ** 2 * 4; frames.push({ translate: `${(k * Math.sin(i * 1.7)).toFixed(1)}px ${(k * Math.sin(i * 2.3)).toFixed(1)}px` }); }
-    for (const el of [$('.abyss .ocean'), $('.berth'), $('.traveler')]) el?.animate(frames, { duration: 420, easing: 'linear' });
-    $('.contact .button')?.animate([{ scale: '1' }, { scale: '1.07' }, { scale: '1' }], { duration: 480, delay: 650, easing: EASE_BACK });
+    for (const el of $$('.abyss .ocean, .berth, .traveler')) play(el, frames, { duration: 420, easing: 'linear' });
+    play($('.contact .button'), [{ scale: '1' }, { scale: '1.07' }, { scale: '1' }], { duration: 480, delay: 650, easing: EASE_BACK });
   }
   flash = 1;
-  setTimeout(ping, 450);
+  dockTimer = setTimeout(ping, 450);
 }
 
 function step(dt) {
@@ -355,7 +483,6 @@ function step(dt) {
     p.x += p.vx * dt; p.y += p.vy * dt;
     if (p.y >= 0) spray.splice(i, 1);
   }
-  if (!docked && depth >= MAX - 1) { docked = true; setTimeout(dock, 350); }
   for (let i = silt.length - 1; i >= 0; i--) {
     const p = silt[i];
     const damping = 1 - dt * 2.2;
@@ -363,7 +490,6 @@ function step(dt) {
     if ((p.life -= dt / p.max) <= 0) silt.splice(i, 1);
   }
   flash = Math.max(0, flash - dt * 4);
-  if (depth < MAX - 200) docked = false;
 }
 
 const waterline = () => (innerHeight * 0.47 - scrollY) / S;
@@ -371,16 +497,19 @@ function draw() {
   col.clear(); light.clear();
   const d = depth / MAX, sY = scrollY / S, wl = waterline();
 
-  const sun = clamp(1 - depth / 200);
+  const sun = clamp(1 - depth / 200) * skyLight;
   if (sun > 0) drawShafts(sun, wl + 1);
 
   // Marine snow sinks; nearer flakes drift faster with the scroll.
+  // A flake over text reads as stray punctuation, so it passes behind.
+  const text = lines.map(r => ({ x: r.x / S, y: r.y / S - sY, w: r.w / S, h: r.h / S })).filter(r => r.y + r.h > 0 && r.y < BH).concat($$('.facts').map(box));
+  const behind = (x, y) => text.some(r => x > r.x - 5 && x < r.x + r.w + 4 && y > r.y - 2 && y < r.y + r.h + 1);
   const snowShow = 0.35 + d * 0.5;
   for (const p of snow) {
     const x = Math.floor((((p.x % 1) + 1) % 1) * BW), y = Math.floor(((((p.y - sY * 0.35 * p.z / BH) % 1) + 1) % 1) * BH);
     const tw = Math.sin(t * 1.3 + p.seed);
     if (y < wl + 2) continue;
-    if (bayer(x, y) > snowShow * (0.55 + 0.3 * tw) * (0.5 + p.z * 0.5)) continue;
+    if (bayer(x, y) > snowShow * (0.55 + 0.3 * tw) * (0.5 + p.z * 0.5) || behind(x, y)) continue;
     col.set(x, y, tw > 0.9 ? C.lit : C.snow[p.c]);
     if (p.z === 1 && tw > 0.3) col.set(x, y + 1, C.snow[0]);
   }
@@ -416,6 +545,7 @@ function draw() {
       const u = (t / p.per + p.ph) % 1, near = clamp(1 - Math.hypot(x - pointer.x, y - pointer.y) / 40);
       const pulse = Math.min(1, ((u < 0.6 ? Math.pow(Math.sin((u / 0.6) * Math.PI), 0.7) : 0) + near) * bio);
       const px = Math.round(x), py = Math.round(y);
+      if (behind(px, py)) continue;
       col.dot(px, py, pulse > 0.25 ? C.core : C.dim, 0.4 + bio * 0.6);
       if (pulse > 0.5) col.set(px + 1, py, C.glow);
       if (pulse > 0.6) { const a = (pulse - 0.6) * 2.5; col.dot(px, py - 2, C.glow, a); col.dot(px, py + 2, C.glow, a); col.dot(px - 2, py, C.glow, a); col.dot(px + 2, py, C.glow, a); }
@@ -436,7 +566,9 @@ function draw() {
     }
   }
   for (const [el, until] of litUntil) {
-    if (t > until) { litUntil.delete(el); continue; }
+    if (t > until) { el.classList.remove('sonar-lit'); litUntil.delete(el); continue; }
+    if (until - t > 0.9) continue;
+    if (!el.classList.contains('sonar-lit')) el.classList.add('sonar-lit');
     const b = box(el), k = clamp((until - t) / 0.9);
     light.glow(b.x + b.w / 2, b.y + b.h / 2, Math.max(b.w, b.h) * 0.6, C.rim, 0.3 * k);
   }
@@ -457,6 +589,7 @@ function draw() {
 }
 
 let running = false, start = null;
+measure(); update();
 function frame(now) {
   step(Math.min(0.05, (now - t0) / 1000)); t0 = now;
   draw();

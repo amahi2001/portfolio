@@ -1,0 +1,5 @@
+---
+// Copy with its `**key phrases**` marked. dive.js locks the sonar on to each one.
+const { text } = Astro.props as { text: string };
+---
+{text.split('**').map((s, i) => i % 2 ? <mark>{s}</mark> : s)}
