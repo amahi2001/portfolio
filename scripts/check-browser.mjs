@@ -188,8 +188,15 @@ async function checkLamp(page) {
 
 // Drifting flakes must not land on text, where they read as punctuation.
 async function checkFlakes(page) {
-  await page.evaluate(() => document.querySelector('#work').scrollIntoView({ behavior: 'instant' }));
-  await page.waitForTimeout(300);
+  await page.evaluate(async () => {
+    document.querySelector('#work').scrollIntoView({ behavior: 'instant' });
+    // Let the last sonar ring fade: it crosses text on purpose. Its 1.5s run on dive.js's clock, which counts at most 50ms a frame.
+    for (let t = 0, last = performance.now(); t < 1.6;) {
+      const now = await new Promise(requestAnimationFrame);
+      t += Math.min(0.05, (now - last) / 1000);
+      last = now;
+    }
+  });
   const { on, off } = await page.evaluate(() => {
     const canvas = document.querySelector('.fx.color'), scale = canvas.width / canvas.getBoundingClientRect().width;
     const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
