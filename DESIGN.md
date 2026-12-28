@@ -12,7 +12,9 @@ Scrolling carries the waterline overhead. Near the first reef, kelp crosses in f
 
 The sub is a solid object. It leaves the harbor facing right, swings round past the reader to face the text, tips its nose with the scroll and squares up to land. Dragging it sideways spins it without sending a ping. It then drifts back to its heading. Bubbles, porthole glow and lamp follow the way it points.
 
-Where the Sonar button is hidden, a single ripple around the hull invites a tap. A ping makes the turtle tuck its head, the whale flick its tail and the anglerfish answer with an amber ring from its lure. The small lights beside the Lab services come on in reading order. They are decorative and carry no information about server health.
+Where the Sonar button is hidden, a single ripple around the hull invites a tap. On the way down the sub pings each animal once. The turtle tucks its head at 40 m, the whale flicks its tail at 450 m and the anglerfish answers at 1,500 m with an amber ring from its lure. Skipping a zone skips its ping. Visitors can repeat any reaction with the sonar controls. The small lights beside the Lab services come on in reading order. They are decorative and carry no information about server health.
+
+Links to other pages and files open in a new tab so readers keep their depth. Section jumps stay in this tab and email uses the visitor’s mail app.
 
 Work, Career, Lab and Contact in the navigation jump to the reading position. Phones have room for three links, so Lab gives way to Contact there. Contact also counts as reached at the end of the page. The underline follows the chapter below the header, independently of the depth gauge. View work and Contact sit between the headline and the one paragraph below it. Screen readers skip the scenery, the instruments and the depth facts. They hear the same headings and links.
 
@@ -28,7 +30,7 @@ The harbor keeps New York time. `sky.ts` reads the clock, estimates sunrise and 
 
 Below 1,000 m the scenery falls to near black. A banded lamp follows the hull and shows what it passes; text, depth facts and the station stay lit. A sonar ping lights the whole room for a moment.
 
-On load the console powers up left to right, the name flickers on and the hull rises, in under a second. Below the name, the key phrases are the only text that moves: four on the whole page, two of them in the lead, chosen so that someone who reads nothing else gets the point. As a phrase comes into view a band of sonar light crosses it and it stays amber. A ping flares each phrase as the ring reaches it. The text is never hidden or shifted, and without motion or JavaScript the phrases are simply amber. Copy marks them as `**phrase**`. The share card (`/assets/card.png`) is the dusk harbor with the name and the lead.
+On load the console powers up left to right, the name flickers on and the hull rises, in under a second. Below the name, the key phrases are the only text that moves: four on the whole page, two of them in the lead, chosen so that someone who reads nothing else gets the point. As a phrase comes into view a band of sonar light crosses it and it stays amber. A manual ping flares each phrase as the ring reaches it. The text is never hidden or shifted, and without motion or JavaScript the phrases are simply amber. Copy marks them as `**phrase**`. The share card (`/assets/card.png`) is the dusk harbor with the name and the lead.
 
 ## Implementation
 

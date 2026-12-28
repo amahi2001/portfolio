@@ -36,7 +36,8 @@ if (!reduce) {
 
 const zones = $$('.zone').map(el => {
   const [from, to] = el.dataset.depth!.split(' ').map(Number);
-  return { el, scene: $('.ocean', el), name: el.dataset.name!, from, to, top: 0, height: 0 };
+  const creature = el.querySelector<HTMLElement>('.creature'), pingAt = Number(el.dataset.pingAt);
+  return { el, scene: $('.ocean', el), name: el.dataset.name!, creature, pingAt, from, to, top: 0, height: 0 };
 });
 const MAX = zones.at(-1)!.to;
 const depthOut = $('.sounder b'), nameOut = $('.zone-name'), pips = $$('.pips i'), ruler = $('.ruler'), you = $('.you'), vignette = $('.vignette');
@@ -86,10 +87,15 @@ function update() {
   const now = Math.max(0, zones.findLastIndex(z => line >= z.top)), z = zones[now], next = zones[now + 1];
   // The 60% sight line cannot reach the first or last part of the document.
   const from = now ? z.top - vh * .6 : 0, to = next ? next.top - vh * .6 : end;
+  const previous = Math.round(view.depth);
   // Browser zoom rounds the page height, so the last pixel can be out of reach.
   view.depth = end - y <= 2 ? MAX : z.from + (z.to - z.from) * clamp((y - from) / (to - from));
   view.atBottom = !next;
-  depthOut.textContent = meters.format(Math.round(view.depth)) + ' m';
+  const depth = Math.round(view.depth);
+  depthOut.textContent = meters.format(depth) + ' m';
+  // Use the same whole metre the reader sees. A jump can skip entire zones.
+  if (previous < z.pingAt && depth >= z.pingAt) water?.aim(z.creature);
+  else if (now !== zone || (previous >= z.pingAt && depth < z.pingAt)) water?.aim(null);
   if (now !== zone) {
     nameOut.textContent = z.name;
     pips.forEach((p, i) => { p.classList.toggle('on', i < now); p.classList.toggle('here', i === now); });

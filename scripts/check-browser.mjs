@@ -291,19 +291,40 @@ async function checkMarks(page) {
 }
 
 async function checkReactions(page, touch) {
+  // Earlier checks have already scrolled through the dive. Start with fresh encounters.
+  const atSurface = () => page.waitForFunction(() => document.querySelector('.sounder b').textContent === '0 m');
+  await page.reload();
+  await page.evaluate(() => document.fonts.ready);
+  await page.locator('.sub.is-solid').waitFor();
+  await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+  await atSurface();
   for (const [zone, animation] of [['.reef', 'tuck'], ['.twilight', 'flick-tail'], ['.abyss', null]]) {
     await page.locator(zone + ' .log').evaluate(el => el.scrollIntoView({ behavior: 'instant', block: 'start' }));
-    const sub = await page.locator('.sub').boundingBox();
-    const x = sub.x + sub.width / 2, y = sub.y + sub.height / 2;
-    if (touch) await page.touchscreen.tap(x, y);
-    else await page.mouse.click(x, y);
     const lit = page.locator(zone + ' .creature.sonar-lit');
     await lit.waitFor();
     if (animation) assert.equal(await lit.locator('.joint').evaluate(el => getComputedStyle(el).animationName), animation);
     await lit.waitFor({ state: 'detached' });
+    // Even after the automatic encounter a hull tap must still work.
+    const sub = await page.locator('.sub').boundingBox();
+    const x = sub.x + sub.width / 2, y = sub.y + sub.height / 2;
+    if (touch) await page.touchscreen.tap(x, y);
+    else await page.mouse.click(x, y);
+    await lit.waitFor();
+    await lit.waitFor({ state: 'detached' });
   }
   await page.locator('#server dt.locked').first().waitFor();
   assert.equal(await page.locator('.work-list dt.locked').count(), 0);
+  await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+  await atSurface();
+  await page.locator('#work').evaluate(el => el.scrollIntoView({ behavior: 'instant' }));
+  const repeat = await page.locator('.sub').evaluate(async el => {
+    for (let i = 0; i < 35; i++) {
+      await new Promise(requestAnimationFrame);
+      if (el.getAnimations().some(a => !(a instanceof CSSAnimation || a instanceof CSSTransition))) return true;
+    }
+    return false;
+  });
+  assert(!repeat, 'Repeated descent fired sonar');
   await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
 }
 
@@ -335,6 +356,12 @@ async function checkPage(browser, width, height, sky, mode = '') {
       });
     }
     await page.goto(new URL('/?sky=' + sky, server.url).href);
+    const badLinks = await page.evaluate(() => [...document.links].filter(link => {
+      const href = link.getAttribute('href');
+      if (href.startsWith('#') || href.startsWith('mailto:')) return link.target !== '';
+      return link.target !== '_blank' || !link.relList.contains('noopener');
+    }).map(link => link.href));
+    assert.deepEqual(badLinks, [], 'Unexpected link targets');
     if (mode === 'no-js') {
       // With scripting off, WebKit does not run page animation-frame callbacks.
       await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));

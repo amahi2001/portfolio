@@ -108,9 +108,12 @@ export function startWater(sub: HTMLElement, view: View) {
     animation.onfinish = () => effects.delete(animation);
   }
   let landing: ReturnType<typeof setTimeout>, flash = 0, docked = false, thumped = false;
+  const greeted = new Set<HTMLElement>();
+  let target: HTMLElement | null = null, readyAt = 0;
   let bubbles: Bubble[] = [], pops: { x: number; y: number; r: number; k: number }[] = [], rings: { x: number; y: number; r: number; k: number; speed: number }[] = [];
   let silt: { x: number; y: number; vx: number; vy: number; life: number; max: number; c: number; big: boolean }[] = [], spray: { x: number; y: number; vx: number; vy: number }[] = [];
   function cancel() {
+    target = null;
     invite = false;
     release();
     clearTimeout(landing);
@@ -136,7 +139,7 @@ export function startWater(sub: HTMLElement, view: View) {
   const center = (b: ReturnType<typeof box>) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
   const lure = (b: ReturnType<typeof box>) => ({ x: b.x + b.w * .928, y: b.y + b.h * .235 });
   let lastPing = -Infinity;
-  function ping() {
+  function ping(only?: HTMLElement) {
     // One ping per recoil, so mashing the key or the hull can't restart it mid-squash.
     const now = performance.now();
     if (!on || now - lastPing < 300) return;
@@ -153,13 +156,15 @@ export function startWater(sub: HTMLElement, view: View) {
     // Sonar shows the whole room for a moment, then the dark closes back in.
     if (view.atBottom) play(dark, [{ opacity: .2, offset: 0 }], { duration: 1600, easing: 'ease-in' });
     // Each creature lights when the ring front reaches it, nearest first.
-    for (const el of sights) {
+    for (const el of only ? [only] : sights) {
       const b = view.onScreen(el) && box(el);
       if (!b || !b.on || hitAt.has(el)) continue;
       const distance = el === angler ? away(lure(b)) : away(center(b)) - Math.min(b.w, b.h) * .3;
       hitAt.set(el, t + delay(distance));
+      greeted.add(el);
     }
-    // Key phrases flare as the ring passes over them.
+    // Automatic pings leave the reading column alone.
+    if (only) return;
     for (const el of marks) {
       const b = box(el);
       if (!b.on) continue;
@@ -167,7 +172,7 @@ export function startWater(sub: HTMLElement, view: View) {
       play(el, [{ color: '#f4fffb', textShadow: '0 0 14px #a7f8dc', offset: 0 }], { delay: delay(away(center(b))) * 1000, duration: 900, easing: 'ease-out' });
     }
   }
-  $('.ping').addEventListener('click', ping);
+  $('.ping').addEventListener('click', () => ping());
   addEventListener('keydown', e => { if (!e.repeat && /^p$/i.test(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey && !(e.target as HTMLElement).closest?.('input,textarea')) ping(); });
   // One gesture, even before the solid hull loads. A spin or a pan can never end in a ping.
   let press: PointerEvent | undefined, dragged = false;
@@ -225,7 +230,7 @@ export function startWater(sub: HTMLElement, view: View) {
       play($('.contact .button'), [{ scale: '1' }, { scale: '1.07' }, { scale: '1' }], { duration: 480, delay: 650, easing: EASE_BACK });
     }
     flash = 1;
-    landing = setTimeout(ping, 450);
+    landing = setTimeout(() => ping(berth), 450);
   }
 
   function splash(x: number, y: number, w: number) {
@@ -241,7 +246,16 @@ export function startWater(sub: HTMLElement, view: View) {
 
   function step(dt: number) {
     t += dt;
-    const y = scrollY; vel = vel * .9 + (y - lastY) / S * .1; lastY = y;
+    const y = scrollY;
+    // Let fast scrolling and chapter jumps pass through without queuing a series of pings.
+    if (target && on) {
+      if (Math.abs(y - lastY) > innerHeight * 2 * dt) readyAt = t + .18;
+      if (t >= readyAt && !press) {
+        if (!greeted.has(target) && view.onScreen(target) && box(target).on) ping(target);
+        target = null;
+      }
+    }
+    vel = vel * .9 + (y - lastY) / S * .1; lastY = y;
     if (solid) facing = solid.pose(dt, view.launch(y), view.dock(y), view.root(y), vel);
     const s = box(sub), wl = waterline(), tail = { x: s.x + s.w * (.5 - .44 * facing), y: s.y + s.h * .56 };
 
@@ -445,7 +459,8 @@ export function startWater(sub: HTMLElement, view: View) {
     measure,
     facing: () => facing,
     run(moving: boolean) { on = moving; if (on) go(); else cancel(); },
-    land(landed: boolean) { docked = landed; if (!landed) cancel(); else if (on) landing = setTimeout(dock, 350); },
+    aim(el: HTMLElement | null) { target = on && el && !greeted.has(el) ? el : null; readyAt = t + .18; },
+    land(landed: boolean) { docked = landed; target = null; if (!landed) cancel(); else if (on) landing = setTimeout(dock, 350); },
     pop(el: HTMLElement) { if (on) el.animate([{ scale: '1' }, { scale: '1.7' }, { scale: '1' }], { duration: 260, easing: EASE_OUT }); },
   };
 }

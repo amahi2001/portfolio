@@ -9,11 +9,12 @@ interface Props {
   name: string;         // zone label in the instruments
   labelledby: string;
   creature?: ImageMetadata;
+  pingAt?: number;      // automatic sonar depth in metres
   facts?: string[];
 }
-const { cls, id, depth, name, labelledby, creature, facts = [] } = Astro.props;
+const { cls, id, depth, name, labelledby, creature, pingAt, facts = [] } = Astro.props;
 ---
-<section id={id} class={`zone ${cls}`} data-depth={depth} data-name={name} aria-labelledby={labelledby}>
+<section id={id} class={`zone ${cls}`} data-depth={depth} data-name={name} data-ping-at={pingAt} aria-labelledby={labelledby}>
   <div class="ocean" aria-hidden="true">
     <div class="landscape">{cls === 'surface' && ['lit a', 'lit b', 'lit c', 'lit beacon', 'statue', 'ferry'].map(layer => <i class={layer}></i>)}</div>
     {cls === 'reef' && <div class="dim"></div>}
