@@ -358,7 +358,8 @@ async function checkPage(browser, width, height, sky, mode = '') {
       });
       assert.equal(await page.locator('nav [aria-current]').getAttribute('href'), '#work');
     }
-    await scrollFromEnd(page, 4);
+    // One pixel before the two-pixel landing threshold, regardless of how the heading wraps.
+    await scrollFromEnd(page, 3);
     assert.match(await meter.innerText(), /^3,79\d m$/);
     assert.equal(await page.locator('.sub.landed').count(), 0);
     // Browser zoom can leave a fraction of a pixel that no scroll reaches.
