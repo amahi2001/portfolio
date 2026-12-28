@@ -13,7 +13,15 @@ assert.equal(trackers.length, 1);
 assert.match(trackers[0], /\sdefer\b/);
 assert.match(trackers[0], /src="\/stats\/script\.js"/);
 assert.match(trackers[0], /data-domains="amahi\.dev"/);
-for (const flag of ['do-not-track', 'exclude-search', 'exclude-hash']) assert(trackers[0].includes(`data-${flag}="true"`));
+for (const flag of ['performance', 'do-not-track', 'exclude-search', 'exclude-hash']) assert(trackers[0].includes(`data-${flag}="true"`));
+const links = html.match(/<a [^>]+>/g);
+for (const name of ['View work', 'View career', 'View lab', 'View contact', 'Email click', 'LinkedIn click', 'GitHub click', 'Project click']) {
+  assert(links.some(link => link.includes(`data-umami-event="${name}"`)), name);
+}
+for (const link of links.filter(link => link.includes('data-umami-event="Project click"'))) {
+  assert.match(link, /data-umami-event-project="[^"]+"/);
+}
+assert.doesNotMatch(html, /data-umami-event-\w+="[^"]*(?:@|https?:|mailto:)/, 'Keep addresses out of event properties');
 for (const [, ref] of html.matchAll(/(?:href|src)="([/#][^"]*)"/g)) {
   if (ref === '/stats/script.js') continue; // Served by nginx from Umami.
   if (ref.startsWith('#')) assert(ids.includes(ref.slice(1)), ref);
@@ -41,7 +49,7 @@ const person = profile.mainEntity;
 for (const fact of [person.name, person.jobTitle, person.worksFor.name, person.alumniOf.name, person.address.addressLocality, person.email.replace('mailto:', '')]) assert(text.includes(fact), 'Not visible on the page: ' + fact);
 for (const topic of person.knowsAbout) assert(topic.toLowerCase().split(' ').every(w => words.has(w)), 'Topic not on the page: ' + topic);
 for (const source of [text, md, llms]) assert(source.includes('applied AI engineer in New York'), 'The opening description is missing');
-for (const same of person.sameAs) assert(html.includes(`<a href="${same}"`), same);
+for (const same of person.sameAs) assert(links.some(link => link.includes(`href="${same}"`)), same);
 const head = name => html.match(name)[1];
 assert(head(/<title>([^<]*)/).length <= 60, 'Title is too long for search results');
 assert(head(/<meta name="description" content="([^"]*)/).length <= 160, 'Description is too long for search results');

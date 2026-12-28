@@ -30,7 +30,10 @@ const pitch = p.pitch.split(new RegExp(`(${Object.keys(logos).join('|')})`)).map
       <span class="pips"><i data-zone="0"></i><i data-zone="1"></i><i data-zone="2"></i><i data-zone="3"></i><em class="zone-name">Harbor</em></span>
     </div>
     <nav aria-label="Main">
-      <a href="#work">Work</a><a href="#career">Career</a><a href="#server">Lab</a><a href="#contact">Contact</a>
+      <a href="#work" data-umami-event="View work" data-umami-event-source="Menu">Work</a>
+      <a href="#career" data-umami-event="View career">Career</a>
+      <a href="#server" data-umami-event="View lab">Lab</a>
+      <a href="#contact" data-umami-event="View contact" data-umami-event-source="Menu">Contact</a>
       <span class="controls">
         <button class="ping" type="button" aria-keyshortcuts="P" title="Sonar ping (P)"><kbd aria-hidden="true">P</kbd><span class="word">Sonar</span></button>
         <button class="hold" type="button" title="Pause animations"><span class="glyph" aria-hidden="true">❚❚</span><span class="word">Pause</span></button>
@@ -56,8 +59,8 @@ const pitch = p.pitch.split(new RegExp(`(${Object.keys(logos).join('|')})`)).map
         <div class="surface-intro">
           <p class="lead">{p.lead.map(s => <span><Text text={s} /> </span>)}</p>
           <div class="actions">
-            <a class="button" href="#work">View work <span aria-hidden="true">↓</span></a>
-            <a class="button quiet" href="#contact">Contact <span aria-hidden="true">↓</span></a>
+            <a class="button" href="#work" data-umami-event="View work" data-umami-event-source="Intro">View work <span aria-hidden="true">↓</span></a>
+            <a class="button quiet" href="#contact" data-umami-event="View contact" data-umami-event-source="Intro">Contact <span aria-hidden="true">↓</span></a>
           </div>
           <p class="pitch">{pitch.map(({ s, logo, first }) => logo ? <><span class="org"><img src={logo} alt="" width="24" height="24" />{first}</span>{s.slice(first.length)}</> : <Text text={s} />)}</p>
         </div>
@@ -94,14 +97,14 @@ const pitch = p.pitch.split(new RegExp(`(${Object.keys(logos).join('|')})`)).map
         <p class="depth-tag">Midnight zone&nbsp;· 1,000–&#8288;3,800&nbsp;m&nbsp;· The lab</p>
         <h2 id="server-title" class="chroma">{p.labTitle}</h2>
         <p class="chapter-intro">{p.labIntro}</p>
-        <a class="project-link" href={p.lab}>{p.labLink} <span aria-hidden="true">{arrow}</span></a>
-        <dl class="services">{services.map(({ data: s }) => <div><dt>{s.name}</dt><dd>{s.body}{s.link && <> <a href={s.link.href}>{s.link.text} <span aria-hidden="true">{arrow}</span></a></>}</dd></div>)}</dl>
+        <a class="project-link" href={p.lab} data-umami-event="Project click" data-umami-event-project="NixOS server">{p.labLink} <span aria-hidden="true">{arrow}</span></a>
+        <dl class="services">{services.map(({ data: s }) => <div><dt>{s.name}</dt><dd>{s.body}{s.link && <> <a href={s.link.href} data-umami-event="Project click" data-umami-event-project={s.name}>{s.link.text} <span aria-hidden="true">{arrow}</span></a></>}</dd></div>)}</dl>
         <footer id="contact" class="contact">
           <h2 class="chroma">Say hello<span class="dot">.</span></h2>
-          <div class="actions"><a class="button" href={`mailto:${p.email}`}>{p.email} <span aria-hidden="true">{arrow}</span></a></div>
+          <div class="actions"><a class="button" href={`mailto:${p.email}`} data-umami-event="Email click">{p.email} <span aria-hidden="true">{arrow}</span></a></div>
           <div class="footer-links">
-            <a href={p.linkedin}>LinkedIn <span aria-hidden="true">{arrow}</span></a>
-            <a href={p.github}>GitHub <span aria-hidden="true">{arrow}</span></a>
+            <a href={p.linkedin} data-umami-event="LinkedIn click">LinkedIn <span aria-hidden="true">{arrow}</span></a>
+            <a href={p.github} data-umami-event="GitHub click">GitHub <span aria-hidden="true">{arrow}</span></a>
             <a href="#surface">Back to surface ↑</a>
             <a href="/llms.txt">llms.txt</a>
           </div>

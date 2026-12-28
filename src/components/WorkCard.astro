@@ -11,7 +11,7 @@ const { group, catch: c, title, line, link, ledger, demos } = entry.data;
     <ol class="strip">
       {ledger.map(r => (
         <li>
-          <a href={r.href}>
+          <a href={r.href} data-umami-event="Project click" data-umami-event-project={r.who}>
             <b>{r.figure}</b>
             <span>{r.who}&nbsp;<span aria-hidden="true">↗</span></span>
           </a>
@@ -31,7 +31,7 @@ const { group, catch: c, title, line, link, ledger, demos } = entry.data;
     <div>
       <h4>{title}</h4>
       {line && <p class="line"><Text text={line} /></p>}
-      {link && <a class="project-link" href={link.href}>{link.text} <span aria-hidden="true">↗</span></a>}
+      {link && <a class="project-link" href={link.href} data-umami-event="Project click" data-umami-event-project={title}>{link.text} <span aria-hidden="true">↗</span></a>}
     </div>
   </article>
 )}

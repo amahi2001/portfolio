@@ -47,7 +47,9 @@ The host configuration is in [the NixOS web module](https://github.com/amahi2001
 
 Nginx serves Umami at `/stats/script.js` and forwards events to `/stats/api/send`. Both paths stay on the same origin under the existing CSP. The dashboard is private to Tailscale. The public website ID in `Head.astro` identifies the site in Umami. Keep it in sync if you recreate the site.
 
-The tracker runs only on `amahi.dev`, respects Do Not Track and omits query strings and URL fragments. Local previews work without Umami.
+The tracker runs only on `amahi.dev`, respects Do Not Track and omits query strings and URL fragments. Local previews work without Umami. Session recording is off.
+
+The private **Portfolio** board shows traffic and clicks. In **Events**, filter `Project click` by `project` or `View work` and `View contact` by `source` (Menu or Intro). An `Email click` counts a click on the email link. It cannot confirm delivery. Keep event names stable for the board and use only public labels as properties. The website's **Performance** report shows Core Web Vitals from supported browsers.
 
 ## Impeccable for Codex
 
