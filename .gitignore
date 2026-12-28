@@ -8,3 +8,4 @@ __pycache__/
 /.agents/skills/impeccable/
 /.vercel-redirect/
 /.astro/
+.DS_Store

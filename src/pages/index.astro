@@ -4,12 +4,18 @@ import Head from '../components/Head.astro';
 import Zone from '../components/Zone.astro';
 import WorkCard from '../components/WorkCard.astro';
 import Text from '../components/Text.astro';
+import angler from '../assets/angler.webp';
+import berth from '../assets/berth.webp';
+import kelp from '../assets/kelp.webp';
+import sub from '../assets/sub.webp';
+import turtle from '../assets/turtle.webp';
+import whale from '../assets/whale.webp';
 import { profile as p, updatedText } from '../data/profile';
 import { loadContent } from '../lib/content';
 const { work, career, services } = await loadContent();
 const arrow = '↗';
 // Employers named in the opening carry their Career logo, kept on the same line as the first word.
-const logos = Object.fromEntries(career.map(({ data: j }) => [j.org, j.logo]));
+const logos = Object.fromEntries(career.map(({ data: j }) => [j.org, j.logo.src]));
 const pitch = p.pitch.split(new RegExp(`(${Object.keys(logos).join('|')})`)).map(s => ({ s, logo: logos[s], first: s.split(' ')[0] }));
 ---
 <!doctype html>
@@ -37,7 +43,7 @@ const pitch = p.pitch.split(new RegExp(`(${Object.keys(logos).join('|')})`)).map
   <main id="main">
     <div class="traveler" aria-hidden="true">
       <div class="launch"><div class="dock-approach">
-        <span class="sub"><img src="/assets/sub.webp" width="60" height="60" alt="" fetchpriority="high" /></span>
+        <span class="sub"><img src={sub.src} width={sub.width} height={sub.height} alt="" fetchpriority="high" /></span>
       </div></div>
     </div>
 
@@ -51,17 +57,17 @@ const pitch = p.pitch.split(new RegExp(`(${Object.keys(logos).join('|')})`)).map
           <p class="lead">{p.lead.map(s => <span><Text text={s} /> </span>)}</p>
           <div class="actions">
             <a class="button" href="#work">View work <span aria-hidden="true">↓</span></a>
-            <a href="#contact">Contact <span aria-hidden="true">↓</span></a>
+            <a class="button quiet" href="#contact">Contact <span aria-hidden="true">↓</span></a>
           </div>
-          <p>{pitch.map(({ s, logo, first }) => logo ? <><span class="org"><img src={`/assets/logos/${logo}.png`} alt="" width="24" height="24" />{first}</span>{s.slice(first.length)}</> : <Text text={s} />)}</p>
+          <p class="pitch">{pitch.map(({ s, logo, first }) => logo ? <><span class="org"><img src={logo} alt="" width="24" height="24" />{first}</span>{s.slice(first.length)}</> : <Text text={s} />)}</p>
         </div>
       </div>
     </Zone>
 
-    <div class="kelp-crossing" aria-hidden="true"><img src="/assets/kelp.webp" alt="" width="96" height="123" loading="lazy" /></div>
+    <div class="kelp-crossing" aria-hidden="true"><img src={kelp.src} alt="" width={kelp.width} height={kelp.height} loading="lazy" /></div>
 
-    <Zone cls="reef" id="reef-entry" depth="10 200" name="Sunlit" labelledby="work-title" creature="turtle"
-      facts={[['10 m · pressure has already doubled'], ['red light is gone by ~15 m. the sub is yellow in theory only'], ['200 m · the sunlight zone ends']]}>
+    <Zone cls="reef" id="reef-entry" depth="10 200" name="Sunlit" labelledby="work-title" creature={turtle}
+      facts={['10 m · pressure has already doubled', 'red light is gone by ~15 m. the sub is yellow in theory only', '200 m · the sunlight zone ends']}>
       <div class="walk log" id="work">
         <p class="depth-tag">Sunlit zone&nbsp;· 0–&#8288;200&nbsp;m&nbsp;· Selected work</p>
         <h2 id="work-title" class="chroma">The catch<span class="dot">.</span></h2>
@@ -69,21 +75,21 @@ const pitch = p.pitch.split(new RegExp(`(${Object.keys(logos).join('|')})`)).map
       </div>
     </Zone>
 
-    <Zone cls="twilight" depth="200 1000" name="Twilight" labelledby="career-title" creature="whale"
-      facts={[['332 m · deepest scuba dive on record'], ['most animals down here make their own light'], ['1,000 m · the midnight zone begins']]}>
+    <Zone cls="twilight" depth="200 1000" name="Twilight" labelledby="career-title" creature={whale}
+      facts={['332 m · deepest scuba dive on record', 'most animals down here make their own light', '1,000 m · the midnight zone begins']}>
       <div class="walk log" id="career">
         <p class="depth-tag">Twilight zone&nbsp;· 200–&#8288;1,000&nbsp;m&nbsp;· Career</p>
         <h2 id="career-title" class="chroma">The dive log<span class="dot">.</span></h2>
         <p class="chapter-intro">{p.careerIntro}</p>
         <div class="timeline">
-          {career.map(({ data: j }) => <article><p class="mono kind">{j.dates}</p><h3 translate="no">{j.logo && <img class="logo" src={`/assets/logos/${j.logo}.png`} alt="" width="40" height="40" loading="lazy" />}{j.org}</h3><p class="role">{j.role}</p>{j.body && <p>{j.body}</p>}</article>)}
+          {career.map(({ data: j }) => <article><p class="mono kind">{j.dates}</p><h3 translate="no"><img class="logo" src={j.logo.src} alt="" width="40" height="40" loading="lazy" />{j.org}</h3><p class="role">{j.role}</p>{j.body && <p>{j.body}</p>}</article>)}
           <p class="education"><strong>{p.education[0]}</strong><br />{p.education[1]}</p>
         </div>
       </div>
     </Zone>
 
-    <Zone cls="abyss" depth="1000 3800" name="Midnight" labelledby="server-title" creature="angler"
-      facts={[['sperm whales hunt down to ~2,000 m'], ['water here holds at about 2–\u20604\u00a0°C. good for servers'], ['the Titanic rests at 3,800 m. so does this server, more comfortably']]}>
+    <Zone cls="abyss" depth="1000 3800" name="Midnight" labelledby="server-title" creature={angler}
+      facts={['sperm whales hunt down to ~2,000 m', 'water here holds at about 2–\u20604\u00a0°C. good for servers', 'the Titanic rests at 3,800 m. so does this server, more comfortably']}>
       <div class="walk log" id="server">
         <p class="depth-tag">Midnight zone&nbsp;· 1,000–&#8288;3,800&nbsp;m&nbsp;· The lab</p>
         <h2 id="server-title" class="chroma">The lab at the bottom<span class="dot">.</span></h2>
@@ -103,11 +109,11 @@ const pitch = p.pitch.split(new RegExp(`(${Object.keys(logos).join('|')})`)).map
         </footer>
       </div>
       <Fragment slot="after">
-        <div class="berth" aria-hidden="true"><img src="/assets/berth.webp" alt="" width="400" height="188" loading="lazy" /></div>
+        <div class="berth" aria-hidden="true"><img src={berth.src} alt="" width={berth.width} height={berth.height} loading="lazy" /></div>
         <div class="docking-range" aria-hidden="true"></div>
       </Fragment>
     </Zone>
   </main>
-  <script src="../scripts/dive.js"></script>
+  <script src="../scripts/dive.ts"></script>
 </body>
 </html>

@@ -2,7 +2,7 @@
 
 Run in the dev box after generating raw art into .impeccable/art-raw/:
 
-    python3 scripts/pixelize.py RAW.png site/assets/OUT.webp --width 640 [--colors 32] [--key]
+    python3 scripts/pixelize.py RAW.png src/assets/OUT.webp --width 640 [--colors 32] [--key]
 
 --width   native grid width in art pixels; height keeps the aspect ratio
 --colors  palette size after quantising (no dithering)

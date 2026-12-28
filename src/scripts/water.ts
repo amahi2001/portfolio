@@ -1,0 +1,386 @@
+// Ambient water, drawn as pixel art, and everything the sonar and the landing set off.
+// Effects render into a small buffer on the same grid as the scenery, then
+// scale up with hard pixels. A colour pass holds bubbles, snow and plankton;
+// a light pass is added on top with a screen blend. Fades and glows use
+// ordered (Bayer) dithering and stepped falloff instead of alpha and blur.
+// Buffer, dithering and glow approach adapted from Sprite Fusion's
+// pixel-art-vfx (MIT, Copyright (c) 2026 Hugo Duprez; see /assets/licenses).
+import { skyLight } from './sky.ts';
+import type { SolidSub } from './sub-3d.ts';
+import { $, $$, clamp } from './util.ts';
+
+/** Where the reader is. dive.ts keeps it current. */
+export interface View {
+  depth: number; max: number;
+  /** The last zone has reached the reading line. */
+  atBottom: boolean;
+  onScreen(el: HTMLElement): boolean;
+  /** Scroll position in, progress from 0 to 1 out: leaving harbor, meeting the berth, the whole page. */
+  launch(y: number): number; dock(y: number): number; root(y: number): number;
+}
+
+const hex = (h: number) => (255 << 24 | (h & 255) << 16 | h & 0xff00 | h >> 16) >>> 0;
+const C = {
+  hi: hex(0xf4fffb), lit: hex(0xbff8e8), rim: hex(0x67c9c4), shade: hex(0x2c7f92),
+  snow: [0x4f7f8c, 0x6f9ea5, 0x93bfbd].map(hex), silt: [0x8aa0b4, 0xb8c8d4, 0x6f8296].map(hex),
+  core: hex(0xeffffb), glow: hex(0x4de3ff), dim: hex(0x1e6e86), warm: hex(0xffd08b), dock: hex(0x7dffc8),
+};
+const scale = (c: number, k: number) => (255 << 24 | (c >> 16 & 255) * k << 16 | (c >> 8 & 255) * k << 8 | (c & 255) * k) >>> 0;
+const SHAFTS = [.04, .08, .13].map(k => scale(C.lit, k));
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + .5) / 16);
+const bayer = (x: number, y: number) => BAYER[(y & 3) << 2 | x & 3];
+const TAU = Math.PI * 2, RING_SPEED = 150;
+const EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)', EASE_BACK = 'cubic-bezier(0.34, 1.56, 0.64, 1)';
+const rand = (a: number, b: number) => a + Math.random() * (b - a);
+const wrap = (v: number) => (v % 1 + 1) % 1;
+
+class Buffer {
+  canvas = document.createElement('canvas'); w = 0; h = 0;
+  private ctx = this.canvas.getContext('2d')!;
+  private image!: ImageData;
+  pixels = new Uint32Array();
+  constructor(name: string) { this.canvas.className = 'fx ' + name; this.canvas.setAttribute('aria-hidden', 'true'); document.body.append(this.canvas); }
+  size(w: number, h: number, s: number) {
+    this.w = this.canvas.width = w; this.h = this.canvas.height = h;
+    this.canvas.style.width = w * s + 'px'; this.canvas.style.height = h * s + 'px';
+    this.image = this.ctx.createImageData(w, h); this.pixels = new Uint32Array(this.image.data.buffer);
+  }
+  clear() { this.pixels.fill(0); }
+  flush() { this.ctx.putImageData(this.image, 0, 0); }
+  set(x: number, y: number, c: number) { x |= 0; y |= 0; if (x >= 0 && y >= 0 && x < this.w && y < this.h) this.pixels[y * this.w + x] = c; }
+  /** Fades by dithering. */
+  dot(x: number, y: number, c: number, a: number) { x = Math.floor(x); y = Math.floor(y); if (a >= 1 || a > bayer(x, y)) this.set(x, y, c); }
+  /** Quadratic falloff, quantised into four steps so the halo reads as bands. */
+  glow(cx: number, cy: number, r: number, c: number, k: number) {
+    if (r < 1 || k <= .01) return;
+    const { w, pixels } = this, right = Math.min(w - 1, Math.ceil(cx + r)), low = Math.min(this.h - 1, Math.ceil(cy + r));
+    for (let y = Math.max(0, Math.floor(cy - r)); y <= low; y++) for (let x = Math.max(0, Math.floor(cx - r)); x <= right; x++) {
+      const dx = (x + .5 - cx) / r, dy = (y + .5 - cy) / r, q = dx * dx + dy * dy;
+      if (q >= 1) continue;
+      const f = 1 - Math.sqrt(q), a = Math.ceil(f * f * 4) / 4 * k, i = y * w + x, d = pixels[i];
+      pixels[i] = 255 << 24 | Math.min(255, (d >> 16 & 255) + (c >> 16 & 255) * a) << 16 | Math.min(255, (d >> 8 & 255) + (c >> 8 & 255) * a) << 8 | Math.min(255, (d & 255) + (c & 255) * a);
+    }
+  }
+}
+
+interface Bubble { x: number; y: number; x0: number; r: number; vy: number; ph: number; wob: number; top: number }
+
+export function startWater(sub: HTMLElement, view: View) {
+  const col = new Buffer('color'), light = new Buffer('light');
+  const marks = $$('mark'), facts = $$('.facts'), angler = $('.abyss .creature'), berth = $('.berth img'), dark = $('.dark'), sights = [...$$('.creature'), berth];
+  let S = 3, BW = 0, BH = 0, on = false, raf = 0, t = 0, t0 = 0;
+  const box = (el: HTMLElement) => { const r = el.getBoundingClientRect(); return { x: r.left / S, y: r.top / S, w: r.width / S, h: r.height / S, on: r.bottom > 0 && r.top < innerHeight }; };
+  const waterline = () => (innerHeight * .47 - scrollY) / S;
+
+  // Which way the sub points: 1 is right, -1 is left. The solid sub updates it.
+  let solid: SolidSub | undefined, facing = 1;
+  // The body is decoration on top of decoration, so it loads once the page is quiet.
+  (window.requestIdleCallback ?? setTimeout)(() => import('./sub-3d.ts').then(m => m.solidSub(sub)).then(s => { solid = s; }).catch(() => {}));
+
+  // ── Text the flakes pass behind ──
+  // Left, top, right and bottom of every line, in effect pixels from the top of the page. The margin covers the
+  // two-pixel arms of a plankton sparkle.
+  let lines: number[][] = [];
+  const around = (r: { x: number; y: number; w: number; h: number }) => [r.x - 5, r.y - 4, r.x + r.w + 4, r.y + r.h + 3];
+  function measure() {
+    // One effect pixel ≈ one scenery pixel: the backgrounds are 512×341 art pixels.
+    const was = S;
+    S = clamp(Math.round(Math.max(innerWidth / 512, innerHeight / 341)), 2, 6);
+    const w = Math.ceil(innerWidth / S), h = Math.ceil(innerHeight / S);
+    if (w !== BW || h !== BH || S !== was) { BW = w; BH = h; col.size(w, h, S); light.size(w, h, S); }
+    lines = [];
+    const range = document.createRange();
+    for (const walk of $$('.walk')) {
+      const texts = document.createTreeWalker(walk, NodeFilter.SHOW_TEXT);
+      while (texts.nextNode()) {
+        range.selectNodeContents(texts.currentNode);
+        for (const r of range.getClientRects()) lines.push(around({ x: r.left / S, y: (r.top + scrollY) / S, w: r.width / S, h: r.height / S }));
+      }
+    }
+  }
+
+  // ── Effects on the page: they are cancelled when the reader moves on ──
+  const effects = new Set<Animation>(), litUntil = new Map<HTMLElement, number>();
+  function play(el: HTMLElement, frames: Keyframe[], options: KeyframeAnimationOptions) {
+    const animation = el.animate(frames, options);
+    effects.add(animation);
+    animation.onfinish = () => effects.delete(animation);
+  }
+  let landing: ReturnType<typeof setTimeout>, flash = 0, docked = false, thumped = false;
+  let bubbles: Bubble[] = [], pops: { x: number; y: number; r: number; k: number }[] = [], rings: { x: number; y: number; r: number; k: number }[] = [];
+  let silt: { x: number; y: number; vx: number; vy: number; life: number; max: number; c: number; big: boolean }[] = [], spray: { x: number; y: number; vx: number; vy: number }[] = [];
+  function cancel() {
+    clearTimeout(landing);
+    for (const animation of effects) animation.cancel();
+    effects.clear();
+    for (const el of litUntil.keys()) el.classList.remove('sonar-lit');
+    litUntil.clear();
+    rings = []; silt = []; flash = 0;
+  }
+
+  // Sonar lock: each key phrase lights up once, when it is comfortably in view.
+  const lock = (el: HTMLElement, wait = 0) => { if (!el.classList.contains('locked')) { el.style.setProperty('--wait', wait + 's'); el.classList.add('locked'); } };
+  const spotter = new IntersectionObserver(entries => entries.filter(e => e.isIntersecting).forEach((e, i) => {
+    spotter.unobserve(e.target);
+    // The opening waits for the console to power up.
+    lock(e.target as HTMLElement, i * .18 + (performance.now() < 1500 ? .8 : 0));
+  }), { rootMargin: '0px 0px -6% 0px', threshold: 1 });
+  for (const el of marks) spotter.observe(el);
+
+  let lastPing = 0;
+  function ping() {
+    // One ping per recoil, so mashing the key or the hull can't restart it mid-squash.
+    const now = performance.now();
+    if (!on || now - lastPing < 300) return;
+    lastPing = now;
+    const s = box(sub), cx = s.x + s.w * .5, cy = s.y + s.h * .5;
+    // How far a thing is from the ping, and how long the ring takes to get there.
+    const away = (b: typeof s) => Math.hypot(b.x + b.w / 2 - cx, b.y + b.h / 2 - cy), delay = (d: number) => Math.min(1.4, Math.max(0, d) / RING_SPEED);
+    // Hull recoil: squash on the pulse, overshoot, settle.
+    play(sub, [{ scale: '1' }, { scale: '1.08 0.92' }, { scale: '0.97 1.04' }, { scale: '1' }], { duration: 300, easing: EASE_OUT });
+    rings.push({ x: cx, y: cy, r: 2, k: 0 });
+    // Sonar shows the whole room for a moment, then the dark closes back in.
+    if (view.atBottom) play(dark, [{ opacity: .2, offset: 0 }], { duration: 1600, easing: 'ease-in' });
+    // Each creature lights when the ring front reaches it, nearest first.
+    for (const el of sights) {
+      const b = view.onScreen(el) && box(el);
+      if (b && b.on) litUntil.set(el, t + delay(away(b) - Math.min(b.w, b.h) * .3) + .9);
+    }
+    // Key phrases flare as the ring passes over them.
+    for (const el of marks) {
+      const b = box(el);
+      if (!b.on) continue;
+      lock(el);
+      play(el, [{ color: '#f4fffb', textShadow: '0 0 14px #a7f8dc', offset: 0 }], { delay: delay(away(b)) * 1000, duration: 900, easing: 'ease-out' });
+    }
+  }
+  $('.ping').addEventListener('click', ping);
+  addEventListener('keydown', e => { if (!e.repeat && /^p$/i.test(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey && !(e.target as HTMLElement).closest?.('input,textarea')) ping(); });
+  addEventListener('pointerdown', e => {
+    const r = sub.getBoundingClientRect();
+    if (e.clientX > r.left - 12 && e.clientX < r.right + 12 && e.clientY > r.top - 12 && e.clientY < r.bottom + 12) ping();
+  });
+  let px = -1e4, py = -1e4;
+  addEventListener('pointermove', e => { px = e.clientX / S; py = e.clientY / S; }, { passive: true });
+
+  // Docking is the end of the dive: silt kicks up off the deck, the scene
+  // takes a small decaying thump, the berth lamp lights, and the email
+  // button pops once. Juice sized to a large event, but no flashing.
+  function dock() {
+    if (!docked || !on) return;
+    const s = box(sub), floor = s.y + s.h * .92;
+    for (let i = 0; i < 44; i++) {
+      const dir = i % 2 ? 1 : -1;
+      silt.push({ x: s.x + s.w * (.5 + dir * rand(.1, .45)), y: floor, vx: dir * rand(8, 34), vy: -rand(6, 22), life: 1, max: rand(1.1, 2), c: Math.floor(rand(0, 3)), big: Math.random() < .4 });
+    }
+    // The thump and the email pop land once per visit; re-docking only stirs silt.
+    if (!thumped) {
+      thumped = true;
+      const frames = Array.from({ length: 13 }, (_, i) => { const k = (1 - i / 12) ** 2 * 4; return { translate: `${(k * Math.sin(i * 1.7)).toFixed(1)}px ${(k * Math.sin(i * 2.3)).toFixed(1)}px` }; });
+      for (const el of $$('.abyss .ocean, .berth, .traveler')) play(el, frames, { duration: 420, easing: 'linear' });
+      play($('.contact .button'), [{ scale: '1' }, { scale: '1.07' }, { scale: '1' }], { duration: 480, delay: 650, easing: EASE_BACK });
+    }
+    flash = 1;
+    landing = setTimeout(ping, 450);
+  }
+
+  function splash(x: number, y: number, w: number) {
+    // Two fans of spray. Heights are relative to the moving waterline.
+    spray = [-1, 1].flatMap(side => Array.from({ length: 12 }, (_, i) => ({ x: x + side * w * rand(.39, .5), y: 0, vx: side * (14 + 48 * i / 11), vy: -(88 - 38 * i / 11 + rand(-7, 7)) })));
+    for (let i = 0; i < 16; i++) bubbles.push({ x0: x + rand(-10, 10), x, y: y + rand(2, 14), r: rand(.6, 2.4), vy: -rand(4, 14), ph: rand(0, TAU), wob: 1, top: y + 1 });
+  }
+
+  // ── One frame: move everything, then draw it ──
+  const snow = Array.from({ length: 170 }, () => ({ x: Math.random(), y: Math.random(), z: Math.random() < .3 ? 1 : Math.random() < .5 ? .6 : .35, seed: rand(0, 100), c: Math.floor(rand(0, 3)) }));
+  const plankton = Array.from({ length: 30 }, () => ({ x: Math.random(), y: Math.random(), per: rand(1.8, 3.6), ph: Math.random(), seed: rand(0, 100) }));
+  let lastY = scrollY, vel = 0, due = 0, wasUnder: boolean | undefined;
+
+  function step(dt: number) {
+    t += dt;
+    const y = scrollY; vel = vel * .9 + (y - lastY) / S * .1; lastY = y;
+    if (solid) facing = solid.pose(dt, view.launch(y), view.dock(y), view.root(y), vel);
+    const s = box(sub), wl = waterline(), tail = { x: s.x + s.w * (.5 - .44 * facing), y: s.y + s.h * .56 };
+
+    // Bubbles: a steady trickle from the propeller, more when the sub moves.
+    due += dt * (4 + Math.min(16, Math.abs(vel) * .9));
+    for (; due > 1; due--) {
+      const r = Math.random() < .6 ? rand(.6, 1.5) : rand(1.5, 2.8);
+      bubbles.push({ x0: tail.x + rand(-1, 1), x: tail.x, y: tail.y + rand(-1, 1), r, vy: -(8 + 6 * r), ph: rand(0, TAU), wob: 0, top: Math.max(wl + 1, tail.y - rand(24, 90)) });
+    }
+    bubbles = bubbles.filter(b => {
+      b.vy += (-(10 + 7 * b.r) - b.vy) * Math.min(1, dt * 3);
+      b.y += b.vy * dt - vel * .15;
+      b.ph += dt * (4 + 2 / b.r);
+      b.x0 -= dt * 3;
+      b.x = b.x0 + Math.sin(b.ph) * (.5 + b.r * .8);
+      b.r = Math.min(3.5, b.r + dt * .15);
+      b.wob *= 1 - Math.min(1, dt * 4);
+      b.top = Math.max(b.top, wl + 1);
+      if (b.y >= b.top && b.y >= -4) return true;
+      pops.push({ x: b.x, y: b.y, r: b.r, k: 0 });
+    });
+    // Bubbles that touch merge.
+    for (let i = 0; i < bubbles.length; i++) {
+      const a = bubbles[i];
+      if (a.r < 1) continue;
+      for (let j = i + 1; j < bubbles.length; j++) {
+        const b = bubbles[j], reach = (a.r + b.r) * .75, dx = a.x - b.x, dy = a.y - b.y;
+        if (b.r < 1 || dx * dx + dy * dy > reach * reach) continue;
+        a.r = Math.cbrt(a.r ** 3 + b.r ** 3); a.wob = 1; bubbles.splice(j--, 1);
+      }
+    }
+    pops = pops.filter(p => (p.k += dt / (p.r > 4 ? .6 : .22)) < 1);
+    rings = rings.filter(r => { r.r += dt * RING_SPEED; r.k += dt / 1.5; return r.k < 1; });
+    for (const p of snow) { p.y += dt * (.004 + .004 * p.z); p.x += Math.sin(t * .3 + p.seed) * .00004; }
+    for (const p of plankton) { p.y -= dt * .002; p.x += Math.sin(t * .2 + p.seed) * .00005; }
+    // Launch: the first time the hull drops through the harbor surface, it splashes.
+    const under = s.y + s.h * .3 > wl;
+    if (wasUnder === false && under && vel > 0) splash(s.x + s.w * .5, wl, s.w);
+    wasUnder = under;
+    spray = spray.filter(p => { p.vy += dt * 150; p.x += p.vx * dt; p.y += p.vy * dt; return p.y < 0; });
+    silt = silt.filter(p => {
+      const damping = 1 - dt * 2.2;
+      p.vx *= damping; p.vy = p.vy * damping + dt * 6; p.x += p.vx * dt; p.y += p.vy * dt;
+      return (p.life -= dt / p.max) > 0;
+    });
+    flash = Math.max(0, flash - dt * 4);
+  }
+
+  // Slanted shafts: a 1-D intensity along the slant, in three flat bands, dithered only where one band meets the next.
+  let shafts = new Float32Array();
+  function drawShafts(sun: number, top: number) {
+    const n = BW + BH, y0 = Math.max(0, Math.ceil(top)), low = Math.floor(BH * .95), { pixels } = light;
+    if (shafts.length < n) shafts = new Float32Array(n);
+    for (let u = 0; u < n; u++) shafts[u] = Math.max(0, Math.sin(u * .045 + t * .35) + Math.sin(u * .019 - t * .21 + 1.7) * .8 + Math.sin(u * .11 + t * .6) * .25 - .55) * 1.98;
+    for (let y = y0; y < low; y++) {
+      const fall = sun * (1 - (y - y0) / Math.max(1, low - y0)), slant = Math.floor((y - y0) * .42);
+      if (fall <= .02) break;
+      for (let x = 0; x < BW; x++) {
+        const k = shafts[x + slant] * fall - bayer(x, y) * .22;
+        if (k > .12) pixels[y * BW + x] = SHAFTS[k > .66 ? 2 : k > .36 ? 1 : 0];
+      }
+    }
+  }
+
+  function drawBubble({ x: cx, y: cy, r, ph, wob }: Bubble) {
+    if (r < .9) return col.set(cx, cy, r < .7 ? C.rim : C.lit);
+    if (r < 1.5) {
+      const x = Math.floor(cx), y = Math.floor(cy);
+      col.set(x, y, C.hi); col.set(x + 1, y, C.lit); col.set(x, y + 1, C.rim); col.set(x + 1, y + 1, C.shade);
+      return light.glow(cx + .5, cy + .5, 3, C.lit, .12);
+    }
+    const sq = .1 * Math.sin(ph * 2) + wob * .25, rx = r * (1 + sq), ry = r * (1 - sq);
+    for (let y = Math.floor(cy - ry - 1); y <= Math.ceil(cy + ry + 1); y++) for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x++) {
+      const dx = (x + .5 - cx) / rx, dy = (y + .5 - cy) / ry, d = Math.sqrt(dx * dx + dy * dy) * r;
+      if (d > r + .5) continue;
+      const lit = (-dx - dy) / Math.SQRT2 / Math.max(.01, d / r);
+      if (d > r - .6) col.set(x, y, lit > .45 ? C.lit : lit < -.55 ? C.shade : C.rim);
+      else if (bayer(x, y) < .12) col.set(x, y, C.shade);
+    }
+    const x = Math.round(cx - rx * .45), y = Math.round(cy - ry * .45);
+    col.set(x, y, C.hi);
+    if (r >= 2.5) col.set(x + 1, y, C.lit);
+    light.glow(cx, cy, r * 2.4 + 2, C.rim, .14);
+  }
+
+  function draw() {
+    col.clear(); light.clear();
+    const { depth } = view, d = depth / view.max, y0 = scrollY / S, wl = waterline(), s = box(sub);
+    const sun = clamp(1 - depth / 200) * skyLight();
+    if (sun > 0) drawShafts(sun, wl + 1);
+
+    // A flake over text reads as stray punctuation, so it passes behind.
+    const text = lines.filter(r => r[3] > y0 && r[1] < y0 + BH).map(([l, t, r, b]) => [l, t - y0, r, b - y0]);
+    for (const el of facts) if (view.onScreen(el)) text.push(around(box(el)));
+    const behind = (x: number, y: number) => text.some(r => x > r[0] && x < r[2] && y > r[1] && y < r[3]);
+
+    // Marine snow sinks; nearer flakes drift faster with the scroll.
+    for (const p of snow) {
+      const x = Math.floor(wrap(p.x) * BW), y = Math.floor(wrap(p.y - y0 * .35 * p.z / BH) * BH);
+      if (y < wl + 2) continue;
+      const tw = Math.sin(t * 1.3 + p.seed);
+      if (bayer(x, y) > (.35 + d * .5) * (.55 + .3 * tw) * (.5 + p.z * .5) || behind(x, y)) continue;
+      col.set(x, y, tw > .9 ? C.lit : C.snow[p.c]);
+      if (p.z === 1 && tw > .3) col.set(x, y + 1, C.snow[0]);
+    }
+
+    for (const b of bubbles) drawBubble(b);
+    for (const p of spray) {
+      const y = wl + p.y;
+      // A short tail shows the direction of travel even in a single frame.
+      for (let j = 4; j > 0; j--) {
+        const x = p.x - p.vx * j * .012, tailY = Math.min(wl, y - p.vy * j * .012);
+        col.set(x, tailY, C.rim); col.set(x + 1, tailY, C.lit);
+      }
+      col.set(p.x, y, C.hi); col.set(p.x + 1, y, C.hi);
+    }
+    for (const p of silt) for (const [x, y] of p.big ? [[0, 0], [1, 0], [0, 1], [1, 1]] : [[0, 0]]) col.dot(p.x + x, p.y + y, C.silt[p.c], p.life * 1.4);
+    for (const p of pops) {
+      const r = p.r + 1 + p.k * 3;
+      for (let a = 0; a < TAU; a += .5 / r) if (Math.sin(a) < .2) col.dot(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r * .5, p.k < .5 ? C.hi : C.lit, 1 - p.k);
+    }
+
+    // Bioluminescence below 900 m: pulses, a four-point flare at the peak,
+    // brighter near the pointer.
+    const bio = clamp((depth - 900) / 600);
+    if (bio > 0) {
+      const from = innerWidth < 760 ? .8 : .52;
+      for (const p of plankton) {
+        const x = (from + wrap(p.x) * (1 - from)) * BW, y = wrap(p.y - y0 * .12 / BH) * BH, ix = Math.round(x), iy = Math.round(y);
+        if (behind(ix, iy)) continue;
+        const u = (t / p.per + p.ph) % 1, near = clamp(1 - Math.hypot(x - px, y - py) / 40);
+        const pulse = Math.min(1, ((u < .6 ? Math.sin(u / .6 * Math.PI) ** .7 : 0) + near) * bio);
+        col.dot(ix, iy, pulse > .25 ? C.core : C.dim, .4 + bio * .6);
+        if (pulse > .5) col.set(ix + 1, iy, C.glow);
+        if (pulse > .6) for (const [dx, dy] of [[0, -2], [0, 2], [-2, 0], [2, 0]]) col.dot(ix + dx, iy + dy, C.glow, (pulse - .6) * 2.5);
+        if (pulse > .3) light.glow(x, y, 3 + pulse * 3, C.glow, .45 * pulse);
+      }
+    }
+
+    // Lamps: the sub's porthole warms up with depth, the lure and the
+    // station glow when in view.
+    if (d > .05) light.glow(s.x + s.w * (.5 + .28 * facing), s.y + s.h * .5, s.w * .45 + 6 * d, C.glow, .18 * d);
+    if (view.onScreen(berth)) {
+      const a = box(angler), b = box(berth), k = .35 + .25 * Math.sin(t * 2.1);
+      if (a.on) for (const [r, c] of [[10, C.warm], [3, C.hi]]) light.glow(a.x + a.w * .928, a.y + a.h * .235, r, c, k);
+      if (b.on) light.glow(b.x + b.w * .74, b.y + b.h * .52, b.w * .16, C.warm, .16);
+      if (b.on && docked) light.glow(b.x + b.w * .905, b.y + b.h * .05, 8 + flash * 10, C.dock, .45 + .15 * Math.sin(t * 3) + flash * .4);
+    }
+    for (const [el, until] of litUntil) {
+      if (t > until) { el.classList.remove('sonar-lit'); litUntil.delete(el); continue; }
+      if (until - t > .9) continue;
+      el.classList.add('sonar-lit');
+      const b = box(el);
+      light.glow(b.x + b.w / 2, b.y + b.h / 2, Math.max(b.w, b.h) * .6, C.rim, .3 * clamp((until - t) / .9));
+    }
+
+    // Sonar: a dithered ring with a trailing echo, sparks along the front.
+    for (const r of rings) {
+      const fade = 1 - r.k;
+      for (let a = 0; a < TAU; a += .7 / r.r) {
+        const cos = Math.cos(a), sin = Math.sin(a);
+        col.dot(r.x + cos * r.r, r.y + sin * r.r, r.k < .3 ? C.hi : C.lit, fade);
+        col.dot(r.x + cos * (r.r - 4), r.y + sin * (r.r - 4), C.rim, fade * .45);
+      }
+      for (let a = t * .7 % .6; a < TAU; a += .6) light.glow(r.x + Math.cos(a) * r.r, r.y + Math.sin(a) * r.r, 4, C.lit, .35 * fade);
+    }
+
+    col.flush(); light.flush();
+  }
+
+  const go = () => { if (!raf && on && !document.hidden) { t0 = performance.now(); raf = requestAnimationFrame(frame); } };
+  function frame(now: number) {
+    step(Math.min(.05, (now - t0) / 1000)); t0 = now;
+    draw();
+    raf = on && !document.hidden ? requestAnimationFrame(frame) : 0;
+  }
+  document.addEventListener('visibilitychange', go);
+
+  return {
+    measure,
+    facing: () => facing,
+    run(moving: boolean) { on = moving; if (on) go(); else cancel(); },
+    land(landed: boolean) { docked = landed; if (!landed) cancel(); else if (on) landing = setTimeout(dock, 350); },
+    pop(el: HTMLElement) { if (on) el.animate([{ scale: '1' }, { scale: '1.7' }, { scale: '1' }], { duration: 260, easing: EASE_OUT }); },
+  };
+}

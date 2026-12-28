@@ -1,4 +1,4 @@
-The pixel buffer, ordered dithering and glow technique in /dive.js is adapted
+The pixel buffer, ordered dithering and glow technique in water.ts is adapted
 from Sprite Fusion's pixel-art-vfx library (https://www.spritefusion.com/pixel-art-vfx).
 
 MIT License
