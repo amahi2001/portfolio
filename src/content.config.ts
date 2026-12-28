@@ -10,20 +10,21 @@ export const collections = {
     loader: file('src/data/work.yaml'),
     schema: z.object({
       order: z.number(),
-      short: z.string(),
-      catch: z.object({ value: z.string(), prefix: z.string().optional(), word: z.boolean().default(false), label: z.string().optional() }),
+      group: z.string().optional(),
+      catch: z.object({ prefix: z.string().optional(), value: z.string(), label: z.string() }).optional(),
       title: z.string(),
-      line: z.string(),
+      line: z.string().optional(),
+      demos: z.array(z.object({ name: z.string(), line: z.string() })).optional(),
       link: link.optional(),
-      ledger: z.array(z.object({ figure: z.string(), prefix: z.string().optional(), who: z.string(), note: z.string(), href: z.url() })).optional(),
+      ledger: z.array(z.object({ figure: z.string(), who: z.string(), note: z.string(), href: z.url() })).optional(),
     }),
   }),
   career: defineCollection({
     loader: file('src/data/career.yaml'),
-    schema: z.object({ order: z.number(), dates: z.string(), org: z.string(), logo: z.string().optional(), role: z.string(), body: z.string().optional(), proof: z.array(z.string()).optional() }),
+    schema: z.object({ order: z.number(), dates: z.string(), org: z.string(), logo: z.string().optional(), role: z.string(), body: z.string().optional() }),
   }),
   services: defineCollection({
     loader: file('src/data/services.yaml'),
-    schema: z.object({ order: z.number(), name: z.string(), body: z.string(), figure: z.string().optional(), link: link.optional() }),
+    schema: z.object({ order: z.number(), name: z.string(), body: z.string(), link: link.optional() }),
   }),
 };

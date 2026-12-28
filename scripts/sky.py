@@ -10,8 +10,9 @@ brings them back to 1x and splits out the parts the page animates:
   surface-night-twinkle.webp; half the lit windows go to three
   surface-night-lit-*.webp layers; the tower gets a red beacon; the moon moves
   down so it clears the name.
-- every sky: the Statue of Liberty and the Staten Island ferry, as sprites on
-  canvases the size of the art so they share its grid.
+- every sky: the Statue of Liberty and the Staten Island ferry (art/ferry.png,
+  recoloured for the light), as sprites on canvases the size of the art so they
+  share its grid.
 
 Seeded, so a rerun gives the same picture.
 """
@@ -20,7 +21,7 @@ import random
 from PIL import Image
 
 W, H, HORIZON = 512, 341, 161   # HORIZON: first water row
-MOON_DROP = 34                  # art pixels the night moon moves down
+MOON_DROP = 72                  # art pixels the night moon moves down, to below the name
 
 h = lambda s: tuple(int(s[i:i + 2], 16) for i in (1, 3, 5))
 lum = lambda c: .2126 * c[0] + .7152 * c[1] + .0722 * c[2]
@@ -54,22 +55,21 @@ STATUE = (140, """
 .PPPPPPPPPP
 PPPPPPPPPPP
 """.split())
-FERRY = (100, """
-............SS............
-.....HH.....SS.....HH.....
-....HHHHHHHHHHHHHHHHHH....
-...HWHWHWHWHWHWHWHWHWHH...
-..HHHHHHHHHHHHHHHHHHHHHH..
-.HHWHWHWHWHWHWHWHWHWHWHHH.
-HHHHHHHHHHHHHHHHHHHHHHHHHH
-.SSSSSSSSSSSSSSSSSSSSSSSS.
-""".split())
-# Per sky: statue, pedestal, torch, ferry hull, ferry windows, ferry trim.
+# art/ferry.png, drawn by Codex in daylight. It rests right of the statue; the page sails it from there.
+FERRY = (172, Image.open('art/ferry.png').convert('RGBA'))
+# Per sky: statue, pedestal, torch.
 HARBOR = {
-    'dusk': ('#6f4682', '#7d4f88', '#ffd98a', '#e9803a', '#6a3d6e', '#5a3568'),
-    'dawn': ('#4f4a86', '#5a558f', '#ffe2bd', '#ee9550', '#4a4478', '#3f3a6c'),
-    'day': ('#5f9c8c', '#9aa6b8', '#ffd24a', '#f08a24', '#2b3b5c', '#33405e'),
-    'night': ('#0a1230', '#0c1534', '#ffd98a', '#a85a24', '#ffe39a', '#070d24'),
+    'dusk': ('#6f4682', '#7d4f88', '#ffd98a'),
+    'dawn': ('#4f4a86', '#5a558f', '#ffe2bd'),
+    'day': ('#5f9c8c', '#9aa6b8', '#ffd24a'),
+    'night': ('#0a1230', '#0c1534', '#ffd98a'),
+}
+# Per sky: lit, main, shaded and deepest orange; windows, glints; navy trim, cream, grey.
+PAINT = {
+    'day': ('#ffb45c', '#f08a24', '#c4601c', '#8a3d1a', '#22304f', '#5f86b5', '#1d2640', '#e9e2d0', '#8e97a8'),
+    'dusk': ('#ffc27a', '#e9803a', '#b85a3a', '#7d3a3e', '#5a3568', '#ffd98a', '#3d2550', '#ffe0b0', '#a06a86'),
+    'dawn': ('#ffbf8a', '#e08a50', '#b0664e', '#704450', '#4a4478', '#ffe2bd', '#332f5c', '#f3dccb', '#8a80a8'),
+    'night': ('#b5652c', '#8a4a24', '#64351f', '#42231d', '#ffe39a', '#fff3c4', '#070d24', '#8f95b5', '#3a4468'),
 }
 
 
@@ -83,10 +83,17 @@ def sprite(name, x0, bottom, rows, colours):
     save(im, name)
 
 
-for name, (body, base, torch, hull, glass, trim) in HARBOR.items():
+for name, (body, base, torch) in HARBOR.items():
     rows = [('.' * 6 + row + '.' * 6) for row in STATUE[1]] + ['..' + 'P' * 19 + '..', 'P' * 23]  # last two rows: the island
     sprite(f'statue-{name}', STATUE[0] - 6, HORIZON, rows, {'#': body, 'P': base, 'T': torch})
-    sprite(f'ferry-{name}', FERRY[0], HORIZON + 3, FERRY[1], {'H': hull, 'W': glass, 'S': trim})
+    x0, boat = FERRY
+    paint, im = dict(zip(map(h, PAINT['day']), map(h, PAINT[name]))), Image.new('RGBA', (W, H))
+    for y in range(boat.height):
+        for x in range(boat.width):
+            *c, a = boat.getpixel((x, y))
+            if a:
+                im.putpixel((x0 + x, HORIZON + 4 - boat.height + y), paint[tuple(c)] + (255,))
+    save(im, f'ferry-{name}')
 
 for name in ('dawn', 'day', 'night'):
     big = Image.open(f'art/harbor-{name}.png').convert('RGB')

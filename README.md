@@ -5,10 +5,10 @@ Abrar Mahi’s portfolio, built with [Astro](https://docs.astro.build) and serve
 ## Edit
 
 - Projects, career and lab services live in `src/data/*.yaml`. Each entry is validated by the schemas in `src/content.config.ts`, and `order` sets its position on the page.
-- Name, role, contact links and the page’s prose live in `src/data/profile.ts`. The HTML, `/index.md` and `/llms.txt` are all generated from it, so the current role stays in sync everywhere.
+- Name, role, contact links and the page’s prose live in `src/data/profile.ts`. The HTML, `/index.md` and `/llms.txt` are all generated from it, so the current role stays in sync everywhere. Wrap a key phrase in `**` to have the sonar light it up.
 - Layout is `src/pages/index.astro`, with `Zone`, `WorkCard` and `Head` in `src/components/`.
 - Styles are `src/styles/global.css`; the depth instruments and pixel effects are `src/scripts/dive.js`.
-- Scenery, sprites and fonts are static files in `public/assets/`. New art goes through `scripts/pixelize.py`.
+- Scenery, sprites and fonts are static files in `public/assets/`. New art goes through `scripts/pixelize.py`. After changing the lead in `src/data/profile.ts`, run `bun scripts/card.mjs` to redraw the share card.
 
 The server sends a strict Content-Security-Policy (`script-src 'self'; style-src 'self'`). The build keeps every script and stylesheet external, and `bun run test` fails on inline styles or scripts. CSS minification is off because the minifier folds `animation-timeline` into the `animation` shorthand, which browsers reject.
 
@@ -24,7 +24,7 @@ bun run dev     # live reload on port 3000
 
 `bun run test` writes `out/`, containing only public files.
 
-To check the built site in Chromium and WebKit, install the Playwright browsers once with `bunx playwright install chromium webkit`. Then run `bun run test:browser`. It uses a temporary loopback server, checks phone and desktop widths and exercises the landing, navigation, motion controls and fallbacks. The toolbar test models two different viewport heights. Also check Safari on an iPhone with its address bar expanded and collapsed before release.
+To check the built site in Chromium and WebKit, install the Playwright browsers once with `bunx playwright install chromium webkit`. Then run `bun run test:browser`. It uses a temporary loopback server, checks phone and desktop widths and exercises the landing, navigation, motion controls and fallbacks. It also measures the contrast of the opening text under each sky and looks for the ferry, the moon and the lamp where they should be. The toolbar test models two different viewport heights. Also check Safari on an iPhone with its address bar expanded and collapsed before release.
 
 ## Agent skills
 

@@ -52,7 +52,7 @@ a:focus-visible { outline: 3px solid var(--amber); outline-offset: 4px; }
 ::selection { color: var(--ink); background: var(--seafoam); }
 .skip { position: fixed; top: .5rem; left: .5rem; z-index: 11; background: var(--ink); padding: .6rem 1rem; transform: translateY(-160%); }
 .skip:focus { transform: none; }
-.helm { position: fixed; inset: 0 0 auto; z-index: 9; min-height: 3.6rem; padding: .4rem clamp(1rem,4vw,4rem); display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 1rem; background: #061626; border-bottom: 1px solid #8fe8df40; box-shadow: 0 1px 0 #00000080, 0 8px 24px #02101c66; }
+.helm { position: fixed; inset: 0 0 auto; z-index: 9; min-height: 3.6rem; padding: .4rem clamp(1rem,4vw,4rem); display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 1rem clamp(1rem,3vw,2.5rem); background: #061626; border-bottom: 1px solid #8fe8df40; box-shadow: 0 1px 0 #00000080, 0 8px 24px #02101c66; }
 .helm nav { justify-self: end; }
 .brand { display: inline-flex; align-items: center; justify-self:start; min-height:44px; gap: .65rem; font: 700 1.5rem/1 var(--pixel); text-decoration: none; }
 .brand img,.creature { image-rendering: pixelated; }
@@ -62,8 +62,8 @@ nav a { font: 1.3rem/1.2 var(--hud); letter-spacing: .14em; text-transform: uppe
 nav a { text-decoration:none; min-width:44px; min-height:44px; display:grid; place-items:center; }
 nav a:hover { text-decoration: underline; }
 .progress { position: absolute; bottom: -1px; left: 0; width: 100%; height: 2px; transform: scaleX(0); transform-origin: left; background: var(--seafoam); }
-h1,h2,h3,p,dl,dd { margin: 0; }
-h1,h2,h3,dt { text-wrap: balance; }
+h1,h2,h3,h4,p,dl,dd { margin: 0; }
+h1,h2,h3,h4,dt { text-wrap: balance; }
 h1,h2,h3 { font-family: var(--pixel); font-weight: 700; }
 h1,h2 { line-height: .98; letter-spacing: -.035em; text-shadow: 3px 4px #071b2d; }
 .chroma { text-shadow: -3px 2px 0 color-mix(in srgb,var(--coral) 85%,transparent), 3px -2px 0 color-mix(in srgb,var(--glow) 75%,transparent), 0 0 28px #4de3ff40; }
@@ -78,8 +78,9 @@ p,dd { text-wrap: pretty; }
 .ocean,.walk { grid-area: 1 / 1; }
 .ocean { position: sticky; top: 0; align-self: start; height: 100vh; height: 100dvh; overflow: hidden; pointer-events: none; background: var(--water); }
 .landscape { position: absolute; inset: -6% 0; background: var(--art) var(--focal,center) / cover no-repeat; image-rendering: pixelated;
-  /* Whole-number scale: the smallest multiple of the 512 px art that still covers the box */
-  background-size: max(round(up, 100vw, 512px), round(up, 112svh * 1.5015, 512px)) auto; }
+  /* Whole-number scale: the smallest multiple of the 512 px art that still covers the box,
+     sized for a collapsed browser toolbar so the art never falls short or rescales */
+  background-size: max(round(up, 100vw, 512px), round(up, 112lvh * 1.5015, 512px)) auto; }
 .ocean::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, var(--seam,transparent), transparent 14%, transparent 78%,var(--end)); }
 .marine-snow { position: absolute; inset: -12% 0; opacity: .46; background: url("/assets/plankton.png") repeat; background-size: 206px 260px; image-rendering: pixelated; }
 .creature { position: absolute; z-index: 1; display: block; object-fit: contain; width: var(--size); width: max(var(--native), round(nearest, var(--size), var(--native))); height: auto; top: var(--top); left: var(--left); }
@@ -92,7 +93,7 @@ p,dd { text-wrap: pretty; }
 .depth-tag { display: flex; align-items: center; gap:.65rem; margin-bottom:.7rem; }
 .depth-tag::before { content:""; width: 1.5rem; height:.4rem; border-block: 2px solid currentColor; }
 .surface {
-  --water:#0a4253; --end:#0a4551; --art:url("/assets/surface.webp"); --focal:center 47%;
+  --water:#0a4253; --end:#0a4551; --art:url("/assets/surface.webp"); --focal-x:.5; --focal:calc(var(--focal-x) * 100%) 47%;
   view-timeline-name: --zone, --launch-run;
   min-height: 132vh; min-height: 132svh;
 }
@@ -101,19 +102,24 @@ p,dd { text-wrap: pretty; }
 .surface .ocean { position:relative; height:100%; align-self:stretch; }
 .surface .landscape { --px:calc(max(round(up, 100vw, 512px), round(up, 100svh * 1.5015, 512px)) / 512); inset:0 0 auto; height:100svh; mask-image:linear-gradient(black 76%,transparent); background-size: cover; background-size: max(round(up, 100vw, 512px), round(up, 100svh * 1.5015, 512px)) auto; }
 .intro { width:100%; margin:0; padding-block:clamp(5.3rem,11svh,9rem) 17svh; }
-.surface-name { text-align:center; color:#132c42; }
+.surface-name { text-align:center; color:#020f1b; }
 .surface-name h1 { color:#102941; text-shadow:2px 3px #ffe4ac; }
 .surface-name h1 .dot { color:var(--amber); text-shadow:2px 3px #102941; }
 .origin { font:.83rem/1.5 var(--mono); margin-bottom:.3rem; }
-.surface-intro { width:min(52rem,72%); margin:clamp(7.5rem,22.5svh,20rem) 0 0 clamp(1.25rem,10vw,10rem); }
+.surface-intro { position:relative; isolation:isolate; width:min(40rem,72%); margin:clamp(7.5rem,22.5svh,20rem) 0 0 clamp(1.2rem,8vw,9rem); }
+/* One console panel behind the opening text, so it reads under a noon sky too. */
+.surface-intro::before { content:""; position:absolute; inset:-1rem -.8rem -1.1rem; z-index:-1; background:#06283ad9; border:1px solid #4de3ff40;
+  clip-path:polygon(6px 0,calc(100% - 6px) 0,100% 6px,100% calc(100% - 6px),calc(100% - 6px) 100%,6px 100%,0 calc(100% - 6px),0 6px); }
 .lead { font:700 clamp(1.45rem,2.1vw,2.35rem)/1.3 var(--pixel); color:var(--light); margin:0 0 .75rem; max-width:38ch; text-shadow:0 2px 0 #06303c, 0 0 18px #06303c; }
 .surface-intro > p:not([class]) { text-shadow:0 1px 0 #06303c, 0 0 10px #06303c; }
 .chapter-intro { max-width: 55ch; }
 .surface-intro > p:not([class]) { max-width: 64ch; }
+.org { white-space:nowrap; }
+.org img { display:inline-block; width:1.35em; height:1.35em; margin-right:.3em; vertical-align:-.3em; }
 .lead span { display:block; }
 .actions { margin-top:1.45rem; gap:1.2rem 1.65rem; }
 .surface-intro .actions { margin:1.1rem 0 1.5rem; gap:.5rem 1.25rem; }
-.surface-intro .actions a[href="#contact"] { padding:.6rem 1rem; background:#06283a; border:1px solid var(--seafoam); }
+.surface-intro .actions a[href="#contact"] { padding:.73rem 1.05rem; background:#06283a; border:2px solid var(--seafoam); text-decoration:none; }
 .surface-intro .actions a[href="#contact"]:hover { background:var(--ink); }
 .actions a,.footer-links a,.project-link { min-height:44px; align-content:center; }
 .actions .button { padding:.73rem 1.05rem; background:var(--amber); color:var(--ink); text-decoration:none; box-shadow:3px 3px #041826; }
@@ -141,6 +147,7 @@ p,dd { text-wrap: pretty; }
 .education { padding:1rem 0 0; border-top:1px solid #acd7df66; }
 .abyss {
   view-timeline-name: --zone, --at-server;
+  overflow-x:clip; /* the landing shakes the scene sideways */
   --water:#07192d; --seam:#07192d; --end:#061322; --art:url("/assets/abyss.webp"); --shade:#06182de8;
   --left:76%; --top:28%; --size:clamp(8rem,16vw,16rem); --native:128px; --x0:-32%; --x1:16%; --y0:53%; --y1:-43%;
 }
@@ -185,7 +192,7 @@ p,dd { text-wrap: pretty; }
 .pips i { width:11px; height:11px; border:1px solid #4de3ff88; background:#0b2a3f; }
 .pips i.on { background:var(--amber); border-color:var(--amber); box-shadow:0 0 8px #ffd08b99; }
 .pips i.here { background:var(--coral); border-color:var(--coral); box-shadow:0 0 10px #ff6b7aaa; }
-.zone-name { margin-left:.55rem; font:normal 1.1rem/1 var(--hud); letter-spacing:.32em; text-transform:uppercase; color:#cfeff0; min-width:9ch; }
+.zone-name { margin-left:.55rem; font:normal 1.1rem/1 var(--hud); letter-spacing:.32em; text-transform:uppercase; color:#cfeff0; min-width:calc(8ch + 8 * .32em); }
 .pips,.zone-name { display:none; }
 .js .pips { display:inline-flex; }
 .js .zone-name { display:inline; }
@@ -216,6 +223,7 @@ nav a::after { content:""; position:absolute; height:2px; background:var(--amber
   nav a[href="#work"]::after { animation-timeline:--at-work; }
   nav a[href="#career"]::after { animation-timeline:--at-career; }
   nav a[href="#server"]::after { animation-timeline:--at-server; }
+  nav a[href="#contact"]::after { animation:none; }
   @media (prefers-reduced-motion: no-preference) {
     html { scroll-behavior:smooth; }
     .launch { animation:leave-harbor linear both; animation-timeline:--launch-run; animation-range:contain 0% exit 96%; }
@@ -235,7 +243,7 @@ nav a::after { content:""; position:absolute; height:2px; background:var(--amber
   :root { --hull-size:2.7rem; --park-y:39svh; --launch-x:68vw; --dock-size:min(55vw,16rem); --dock-left:calc(96vw - var(--dock-size)); --dock-floor:86dvh; }
   .walk:not(.intro),.twilight .walk { width:min(calc(100% - var(--lane)),35rem); justify-self:start; margin-inline:5%; }
   .instruments { justify-self:center; white-space:nowrap; }
-  .surface { --focal:62% 47%; }
+  .surface { --focal-x:.62; }
   .intro { padding-top:clamp(4.3rem,12svh,7rem); }
   .surface-name h1 { font-size:clamp(3.4rem,13.8vw,5.7rem); }
   .surface-intro { width:min(calc(100% - var(--lane)),32rem); margin:clamp(9rem,29svh,17rem) 0 0 5%; }
@@ -384,7 +392,7 @@ h1.chroma { animation:flicker 6s steps(1) infinite; } /* the opening block below
   .surface-intro { width:min(44rem,60%); }
 }
 nav a[aria-current]::after { opacity:1; }
-.work-list article:target h3 { color:var(--amber); }
+.work-list article:target h4 { color:var(--amber); }
 
 /* Foreground silhouettes: closest layer, so it drifts fastest */
 .fore { position:absolute; z-index:1; inset:auto 0 -10% 0; height:78%; background:var(--fore) center bottom / cover no-repeat; image-rendering:pixelated;
@@ -418,11 +426,11 @@ nav a[aria-current]::after { opacity:1; }
 
 /* Thermoclines: a soft band of water where one zone gives way to the next */
 /* Each half belongs to its own zone, below that zone's reading column. */
-.reef::after,.twilight::after,.twilight::before,.abyss::before {
+.reef::before,.reef::after,.twilight::after,.twilight::before,.abyss::before {
   content:""; position:absolute; z-index:1; left:0; right:0; height:28svh; pointer-events:none;
 }
 .reef::after,.twilight::after { bottom:0; background:linear-gradient(transparent,var(--end) 90%); }
-.twilight::before,.abyss::before { top:0; background:linear-gradient(var(--seam) 10%,transparent); }
+.reef::before,.twilight::before,.abyss::before { top:0; background:linear-gradient(var(--seam) 10%,transparent); }
 
 /* Touch: no double-tap delay; a tap highlight that belongs to the palette */
 html { -webkit-tap-highlight-color:#4de3ff33; }
@@ -445,15 +453,6 @@ a,button { touch-action:manipulation; }
 @media (max-width: 47rem) { .still .creature { animation-play-state:running, running, paused; } .hold { margin-left:.2rem; min-width:1.9rem; padding:.2rem .35rem; } }
 @media (prefers-reduced-motion: reduce) { .js .hold { display:none; } }
 
-/* Dive manifest: the three proofs, read off an instrument rather than cards */
-.manifest { margin:1.2rem 0 0; max-width:34rem; padding:.55rem .9rem .6rem; background:#06283ad9; border:1px solid #4de3ff40;
-  clip-path:polygon(6px 0,calc(100% - 6px) 0,100% 6px,100% calc(100% - 6px),calc(100% - 6px) 100%,6px 100%,0 calc(100% - 6px),0 6px); }
-.manifest-title { font:1.05rem/1.3 var(--hud); letter-spacing:.2em; text-transform:uppercase; color:var(--seafoam); margin:0 0 .2rem; }
-.manifest dl { margin:0; display:grid; grid-template-columns:max-content 1fr; column-gap:.9rem; }
-.manifest dl > div { display:grid; grid-column:1 / -1; grid-template-columns:subgrid; align-items:baseline; padding:.08rem 0; border-top:1px dashed #a7f8dc33; }
-.manifest dt { font:400 1.85rem/1.05 var(--hud); color:var(--amber); text-shadow:0 0 12px #ffd08b55; font-variant-numeric:tabular-nums; }
-.manifest dd { margin:0; font:.875rem/1.35 var(--mono); color:#d8f3ef; }
-
 /* Motion pass (find-animation-opportunities) */
 /* Pause button: same press feedback as the email button. */
 .hold { transition:border-color .15s ease, color .15s ease, scale .12s cubic-bezier(0.23,1,0.32,1); }
@@ -464,18 +463,9 @@ a,button { touch-action:manipulation; }
 /* Fallback nav underline (no scroll timelines): fade instead of snapping. */
 .no-sdt nav a::after { transition:opacity .15s ease; }
 
-/* Manifest claims link down to their proof; career entries link back up. */
-.manifest dd a { color:inherit; text-decoration:none; }
-.manifest dd a span { color:var(--seafoam); }
-@media (hover: hover) and (pointer: fine) { .manifest dd a:hover { color:var(--amber); text-decoration:underline; } }
-.proof { display:flex; flex-wrap:wrap; gap:.5rem 1.1rem; }
-.proof a { display:flex; align-items:center; gap:.4em; min-height:44px; font:.875rem/1.5 var(--mono); color:var(--seafoam); }
-/* "On the record": one row per deployment. */
-
 /* Inline links share one look: seafoam, underlined. Amber is for numbers and the main buttons. */
 main a:not(.button) { color:var(--seafoam); text-decoration-color:#a7f8dc80; }
 main a:not(.button):hover { color:var(--light); text-decoration-color:currentColor; }
-.manifest dd a { text-decoration:underline; text-decoration-color:#a7f8dc80; }
 
 /* Depth facts live in the sticky scenery, in a spot each zone keeps clear of
    its creature and the sub, and take turns as the zone scrolls past. */
@@ -525,13 +515,18 @@ main a:not(.button):hover { color:var(--light); text-decoration-color:currentCol
 .js:not(.still) .sub { pointer-events:auto; cursor:pointer; }
 @media (max-width: 47rem) {
   .js .ping { display:none; }
-  .helm nav { gap:clamp(.25rem,1.4vw,.8rem); }
+  .helm nav { gap:clamp(.25rem,2.6vw,.8rem); }
+  /* Room for three: Contact matters more here than Lab. */
+  .helm nav a[href="#server"] { display:none; }
   .controls { margin-left:0; }
-  .manifest dd a { display:block; align-content:center; min-height:44px; padding-block:.4rem; }
+}
+/* Small phones: space between the links, not between their letters. */
+@media (max-width:24rem) {
+  .helm nav { gap:.4rem; }
+  nav a { letter-spacing:0; }
 }
 @media (max-width:22rem) {
   .helm { padding-inline:.25rem; column-gap:.25rem; }
-  .helm nav { gap:.125rem; }
   .helm .panel { padding-inline:.3rem; }
   .sounder b { font-size:1.1rem; }
   nav a { font-size:1rem; }
@@ -539,27 +534,22 @@ main a:not(.button):hover { color:var(--light); text-decoration-color:currentCol
 /* Mid widths have no room for Ping in the helm; tapping the sub still pings. */
 @media (max-width: 64rem) { .js .ping { display:none; } }
 @media (prefers-reduced-motion: reduce) { .js .ping,.js .hold { display:none; } .js:not(.still) .sub { pointer-events:none; cursor:auto; } }
-@media (min-width: 47.01rem) and (max-width: 56rem) {
+@media (min-width: 47.01rem) and (max-width: 72rem) {
   .helm nav { gap:.7rem; }
   .helm { gap:.6rem; }
   .js .zone-name,.panel small { display:none; }
 }
 
-/* The catch, ranked: one headline feat in a panel, then one-line rows. */
+/* The catch: a row per agent, one panel for the search deployments. */
 .work-list .feat { margin:0 0 1.5rem; padding:1.5rem; border:1px solid #4de3ff40; background:#06283ad9;
   clip-path:polygon(8px 0,calc(100% - 8px) 0,100% 8px,100% calc(100% - 8px),calc(100% - 8px) 100%,8px 100%,0 calc(100% - 8px),0 8px); }
-.feat .catch span { font:.95rem/1.4 var(--mono); color:#d8f3ef; max-width:32ch; }
-/* A two-line label ends on the number's baseline instead of hanging below it. */
-.feat .catch { align-items:last baseline; }
-.feat h3 { font:400 1rem/1.2 var(--hud); letter-spacing:.24em; text-transform:uppercase; color:var(--seafoam); margin:1rem 0 .25rem; }
-.strip { list-style:none; padding:0; margin:0; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); }
+.strip { list-style:none; padding:0; margin:0; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
 .strip li { padding:.75rem .75rem .5rem 0; display:grid; align-content:start; gap:.15rem; }
 .strip li + li { padding-left:.75rem; border-left:1px dashed #a7f8dc40; }
-/* Colour and the arrow mark these as links; four underlined pairs in a row was noise. */
+/* Colour and the arrow mark these as links; three underlined pairs in a row was noise. */
 .strip a { font:.875rem/1.35 var(--mono); text-decoration:none; }
 .strip a:hover > span,.strip a:focus-visible > span { text-decoration:underline; }
-.strip b i { font:400 .5em/1 var(--mono); font-style:normal; color:#ffd08bcc; }
-.strip b { display:block; white-space:nowrap; font:400 2rem/1 var(--hud); color:var(--amber); text-shadow:0 0 12px #ffd08b44; font-variant-numeric:tabular-nums; margin-bottom:.15rem; }
+.strip b { display:block; white-space:nowrap; font:400 clamp(2.4rem,3.6vw,3.4rem)/1 var(--hud); color:var(--amber); text-shadow:0 0 12px #ffd08b44; font-variant-numeric:tabular-nums; margin-bottom:.15rem; }
 .strip small { font:.78rem/1.35 var(--mono); color:#cfeff0bf; }
 .feat .line { margin-top:.75rem; font:.875rem/1.5 var(--mono); color:#cfeff0; }
 .timeline .kind { margin-bottom:.25rem; }
@@ -568,31 +558,38 @@ main a:not(.button):hover { color:var(--light); text-decoration-color:currentCol
 .timeline .logo { flex:none; width:2.5rem; height:2.5rem; image-rendering:pixelated; }
 /* A fixed number column so every row's title starts on the same line. */
 .work-list .row { display:grid; grid-template-columns:clamp(5.6rem,8vw,7.4rem) 1fr; column-gap:1.5rem; align-items:start; padding:1.25rem 0 1rem; border-top:1px solid #a4dfd654; }
-.row .catch { margin:0; }
-.row .catch b { position:relative; display:inline-block; font-size:clamp(2.4rem,3.6vw,3.4rem); }
-/* "about" rides above its number, set like the strip's "up to". */
-.row .catch b i { position:absolute; left:0; bottom:100%; font:400 .75rem/1 var(--mono); font-style:normal; letter-spacing:0; color:#ffd08bcc; text-shadow:none; }
-.row h3 { font:700 1.15rem/1.35 var(--sans); }
+.row .catch { margin:0; flex-direction:column; align-items:start; gap:.4rem; }
+.row .catch span { font-size:.8rem; }
+.row .catch b { display:inline-block; font-size:clamp(2.4rem,3.6vw,3.4rem); }
+/* "up to" and "about" sit above their number, level with the title. */
+.row .catch b i { display:block; margin-bottom:.3rem; font:400 .75rem/1 var(--mono); font-style:normal; letter-spacing:0; color:#ffd08bcc; text-shadow:none; }
+.row h4 { font:700 1.15rem/1.35 var(--sans); }
 .row .line { margin-top:.25rem; max-width:60ch; }
 .row .project-link { margin-top:.25rem; }
 @media (max-width: 47rem) {
-  .strip { grid-template-columns:repeat(2,minmax(0,1fr)); }
-  .strip li:nth-child(3) { border-left:0; padding-left:0; }
-  .strip li:nth-child(n+3) { border-top:1px dashed #a7f8dc40; }
-  .work-list .feat { padding:1rem 1rem .9rem; }
-  .work-list .row { grid-template-columns:1fr; }
-  .feat .catch { flex-direction:column; gap:.3rem; }
-}
-@media (max-width:22.5rem) {
   .strip { grid-template-columns:minmax(0,1fr); }
   .strip li + li { border-left:0; padding-left:0; border-top:1px dashed #a7f8dc40; }
+  .work-list .feat { padding:1rem 1rem .9rem; }
+  .work-list .row { grid-template-columns:1fr; }
+  .row .catch { flex-direction:row; align-items:last baseline; gap:.8rem; margin-bottom:.4rem; }
 }
-/* ptk, in the lab: side work lives with side work. */
-.built { margin:2rem 0 0; font:1rem/1 var(--hud); letter-spacing:.24em; text-transform:uppercase; color:var(--seafoam); }
-.built::before { content:"── "; }
-.built::after { content:" ──"; }
-.built-list { margin-top:.5rem; }
-.built-list dt b { display:block; font:400 2.4rem/1 var(--hud); color:var(--amber); text-shadow:0 0 12px #ffd08b44; }
+/* Opens each part of the catch: shipped agents, search, demos. */
+.group { margin:2.25rem 0 .75rem; font:400 1.35rem/1 var(--hud); letter-spacing:.24em; text-transform:uppercase; color:var(--seafoam); }
+.group::before { content:"── "; }
+.group::after { content:" ──"; }
+.work-list .services { margin:0; }
+/* Key phrases: amber for anyone skimming. With motion, the sonar locks on to
+   each one as it comes into view (dive.js); until then it reads as plain text. */
+mark { background:none; color:var(--amber); }
+.lead mark { white-space:nowrap; }
+@media (prefers-reduced-motion: no-preference) {
+  .js mark { color:inherit; }
+  .js mark.locked { color:var(--amber); transition:color .3s steps(3) calc(var(--wait,0s) + .2s);
+    background:linear-gradient(100deg,transparent 45%,#a7f8dc73 48% 52%,transparent 55%) 100% 0 / 300% 100% no-repeat;
+    animation:sweep .7s steps(14) both; animation-delay:var(--wait,0s); }
+  .js.still mark.locked { animation:none; transition:none; }
+}
+@keyframes sweep { from { background-position:100% 0; } to { background-position:0 0; } }
 /* The lead starts just under the waterline (47svh) at any window height, clear
    of the sun's glints, instead of a fixed gap below the name. */
 @media (min-width: 47.01rem) and (min-height: 521px) {
@@ -613,7 +610,7 @@ main a:not(.button):hover { color:var(--light); text-decoration-color:currentCol
 [data-sky] .surface .landscape::after { opacity:1; }
 [data-sky="dawn"] .surface { --sky:url("/assets/surface-dawn.webp"); }
 [data-sky="day"] .surface { --sky:url("/assets/surface-day.webp"); }
-[data-sky="day"] .origin { color:#020f1b; position:relative; isolation:isolate; }
+[data-sky="day"] .origin { position:relative; isolation:isolate; }
 [data-sky="day"] .origin::before {
   content:""; position:absolute; inset:-1rem 0; z-index:-1;
   background:linear-gradient(transparent,#dbf6ff29 1rem calc(100% - 1rem),transparent);
@@ -643,12 +640,16 @@ main a:not(.button):hover { color:var(--light); text-decoration-color:currentCol
    wall clock, so it is where it should be when a reader returns.
    --px is one art pixel on screen. */
 .statue,.ferry { position:absolute; inset:0; z-index:1; image-rendering:pixelated; background:var(--statue, url("/assets/statue-dusk.webp")) no-repeat; background-position:inherit; background-size:inherit; }
-.ferry { background-image:var(--ferry, url("/assets/ferry-dusk.webp")); }
+/* The ferry's layer moves, so it is as wide as the art. A screen-wide one would
+   crop the sprite away wherever the art is wider than the screen. */
+.ferry { background-image:var(--ferry, url("/assets/ferry-dusk.webp")); background-position:0 47%;
+  right:auto; width:calc(var(--px) * 512); left:calc((100% - var(--px) * 512) * var(--focal-x)); }
 [data-sky="dawn"] .surface { --statue:url("/assets/statue-dawn.webp"); --ferry:url("/assets/ferry-dawn.webp"); }
 [data-sky="day"] .surface { --statue:url("/assets/statue-day.webp"); --ferry:url("/assets/ferry-day.webp"); }
 [data-sky="night"] .surface { --statue:url("/assets/statue-night.webp"); --ferry:url("/assets/ferry-night.webp"); }
-@keyframes crossing { from { translate:calc(var(--px) * -128) 0; } to { translate:calc(var(--px) * 412) 0; } }
-@media (prefers-reduced-motion: no-preference) { .ferry { animation:crossing 540s steps(540) infinite; animation-delay:var(--ferry-at, -150s); } }
+/* The sprite is 60 px long and rests at 172 in the 512 px art, so a lap runs from -60 to 512. */
+@keyframes crossing { from { translate:calc(var(--px) * -232) 0; } to { translate:calc(var(--px) * 340) 0; } }
+@media (prefers-reduced-motion: no-preference) { .ferry { animation:crossing 572s steps(572) infinite; animation-delay:var(--ferry-at, -232s); } }
 .still .ferry { animation-play-state:paused; }
 /* City lights: three sets of windows switch off and on, each on its own
    clock, and a red beacon pulses on the tallest spire. */

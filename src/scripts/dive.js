@@ -15,8 +15,8 @@ const $ = (s, el = document) => el.querySelector(s);
 const timeZone = 'America/New_York';
 const localTime = new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', minute: '2-digit' });
 const solarTime = new Intl.DateTimeFormat('en-US', { timeZone, hourCycle: 'h23', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' });
-// The ferry's place on its 540 s crossing comes from the clock, so a reload does not reset it.
-$('.ferry')?.style.setProperty('--ferry-at', `${-(Date.now() / 1000 % 540)}s`);
+// The ferry's place on its 572 s crossing comes from the clock, so a reload does not reset it.
+$('.ferry')?.style.setProperty('--ferry-at', `${-(Date.now() / 1000 % 572)}s`);
 const asked = new URLSearchParams(location.search).get('sky');
 const clock = $('.clock');
 let sky, clockTimer, skyLight = 0.8;
@@ -90,14 +90,15 @@ if (h1 && !reduce) {
   text.replaceWith(wrap);
 }
 
-let geo = {}, vh = innerHeight;
+let geo = {}, vh = innerHeight, lines = [];
 const top = el => el.getBoundingClientRect().top + scrollY;
 function measure() {
   vh = innerHeight;
   const max = Math.max(1, document.documentElement.scrollHeight - vh);
   zones.forEach(z => { z.top = top(z.el); z.h = z.el.offsetHeight; });
   const header = $('.helm').offsetHeight;
-  chapters.forEach(c => { c.start = top(c.el) - header - 24; });
+  // Contact is too short to reach the reading position, so the end of the page counts too.
+  chapters.forEach(c => { c.start = Math.min(top(c.el) - header - 24, max - 2); });
   const sTop = top(surface), sBot = sTop + surface.offsetHeight;
   const dTop = top(dockRange), dH = dockRange.offsetHeight;
   geo = {
@@ -106,6 +107,16 @@ function measure() {
     launch: y => (y - sTop) / (sBot - 0.04 * vh - sTop),
     dock: y => (y - (dTop - vh)) / dH,
   };
+  // Every line of text, in page pixels, for the flakes to pass behind.
+  lines = [];
+  const range = document.createRange();
+  for (const walk of $$('.walk')) {
+    const texts = document.createTreeWalker(walk, NodeFilter.SHOW_TEXT);
+    while (texts.nextNode()) {
+      range.selectNodeContents(texts.currentNode);
+      for (const r of range.getClientRects()) lines.push({ x: r.left, y: r.top + scrollY, w: r.width, h: r.height });
+    }
+  }
   rulerH = ruler.clientHeight;
   // Ruler ticks where each zone begins, plus the floor.
   $$('.tick', ruler).forEach(t => t.remove());
@@ -159,6 +170,8 @@ function update() {
   const from = zoneIndex === 0 ? 0 : z.top - vh * 0.6;
   const to = zoneIndex === zones.length - 1 ? geo.max : zones[zoneIndex + 1].top - vh * 0.6;
   depth = z.a + (z.b - z.a) * clamp((y - from) / (to - from));
+  // Browser zoom rounds the page height, so the last pixel can be out of reach.
+  if (geo.max - y <= 2) depth = MAX;
   const current = chapters.findLast(c => y >= c.start);
   if (current !== activeChapter) {
     activeChapter?.link.removeAttribute('aria-current');
@@ -177,17 +190,28 @@ function update() {
   you.style.transform = `translateY(${youY.toFixed(1)}px) translateY(-50%)`;
   // A tick steps aside while the marker sits on it, so the two never overprint.
   ticks.forEach(([t, top]) => t.classList.toggle('under', Math.abs(top - youY) < 14));
-  // The lamp rides with the hull, including the run in to the berth.
+  if (html.classList.contains('no-sdt')) {
+    fallback.forEach(([el, f]) => setP(el, clamp(f()(y))));
+    zones.forEach(z => setP(z.el, clamp((y + vh - z.top) / (z.h + vh))));
+  }
+  // The lamp rides with the hull, including the run in to the berth, so it is
+  // measured after the hull has moved.
   if (dark && zoneIndex === zones.length - 1) {
     const r = sub.getBoundingClientRect(), o = dark.getBoundingClientRect();
     const at = `${Math.round(r.left + r.width * 0.6 - o.left)}px ${Math.round(r.top + r.height * 0.5 - o.top)}px`;
     if (at !== lamp) { lamp = at; const [x, y2] = at.split(' '); dark.style.setProperty('--lx', x); dark.style.setProperty('--ly', y2); }
   }
-  if (html.classList.contains('no-sdt')) {
-    fallback.forEach(([el, f]) => setP(el, clamp(f()(y))));
-    zones.forEach(z => setP(z.el, clamp((y + vh - z.top) / (z.h + vh))));
-  }
 }
+
+// Sonar lock: each key phrase lights up once, when it is comfortably in view.
+const marks = $$('mark');
+const lock = (el, wait = 0) => { if (el.classList.contains('locked')) return; el.style.setProperty('--wait', wait + 's'); el.classList.add('locked'); };
+const spotter = new IntersectionObserver(entries => entries.filter(e => e.isIntersecting).forEach((e, i) => {
+  spotter.unobserve(e.target);
+  // The opening waits for the console to power up.
+  lock(e.target, i * 0.18 + (performance.now() < 1500 ? 0.8 : 0));
+}), { rootMargin: '0px 0px -6% 0px', threshold: 1 });
+marks.forEach(el => spotter.observe(el));
 
 let queued = false;
 const onScroll = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; update(); }); } };
@@ -334,7 +358,7 @@ function cancelEffects() {
 
 function updateDock(remaining) {
   // A small bounce at the bottom should not re-arm the landing.
-  const landed = remaining <= (docked ? 12 : 1);
+  const landed = remaining <= (docked ? 12 : 2);
   if (landed === docked) return;
   docked = landed;
   sub.classList.toggle('landed', landed);
@@ -361,6 +385,14 @@ function ping() {
     if (!b.on) continue;
     const reach = Math.max(0, Math.hypot(b.x + b.w / 2 - cx, b.y + b.h / 2 - cy) - Math.min(b.w, b.h) * 0.3);
     litUntil.set(el, t + Math.min(1.4, reach / RING_SPEED) + 0.9);
+  }
+  // Key phrases flare as the ring passes over them.
+  for (const el of marks) {
+    const b = box(el);
+    if (!b.on) continue;
+    lock(el);
+    play(el, [{ color: '#f4fffb', textShadow: '0 0 14px #a7f8dc', offset: 0 }], {
+      delay: Math.min(1.4, Math.hypot(b.x + b.w / 2 - cx, b.y + b.h / 2 - cy) / RING_SPEED) * 1000, duration: 900, easing: 'ease-out' });
   }
 }
 sonar.addEventListener('click', ping);
@@ -469,12 +501,15 @@ function draw() {
   if (sun > 0) drawShafts(sun, wl + 1);
 
   // Marine snow sinks; nearer flakes drift faster with the scroll.
+  // A flake over text reads as stray punctuation, so it passes behind.
+  const text = lines.map(r => ({ x: r.x / S, y: r.y / S - sY, w: r.w / S, h: r.h / S })).filter(r => r.y + r.h > 0 && r.y < BH).concat($$('.facts').map(box));
+  const behind = (x, y) => text.some(r => x > r.x - 5 && x < r.x + r.w + 4 && y > r.y - 2 && y < r.y + r.h + 1);
   const snowShow = 0.35 + d * 0.5;
   for (const p of snow) {
     const x = Math.floor((((p.x % 1) + 1) % 1) * BW), y = Math.floor(((((p.y - sY * 0.35 * p.z / BH) % 1) + 1) % 1) * BH);
     const tw = Math.sin(t * 1.3 + p.seed);
     if (y < wl + 2) continue;
-    if (bayer(x, y) > snowShow * (0.55 + 0.3 * tw) * (0.5 + p.z * 0.5)) continue;
+    if (bayer(x, y) > snowShow * (0.55 + 0.3 * tw) * (0.5 + p.z * 0.5) || behind(x, y)) continue;
     col.set(x, y, tw > 0.9 ? C.lit : C.snow[p.c]);
     if (p.z === 1 && tw > 0.3) col.set(x, y + 1, C.snow[0]);
   }
@@ -510,6 +545,7 @@ function draw() {
       const u = (t / p.per + p.ph) % 1, near = clamp(1 - Math.hypot(x - pointer.x, y - pointer.y) / 40);
       const pulse = Math.min(1, ((u < 0.6 ? Math.pow(Math.sin((u / 0.6) * Math.PI), 0.7) : 0) + near) * bio);
       const px = Math.round(x), py = Math.round(y);
+      if (behind(px, py)) continue;
       col.dot(px, py, pulse > 0.25 ? C.core : C.dim, 0.4 + bio * 0.6);
       if (pulse > 0.5) col.set(px + 1, py, C.glow);
       if (pulse > 0.6) { const a = (pulse - 0.6) * 2.5; col.dot(px, py - 2, C.glow, a); col.dot(px, py + 2, C.glow, a); col.dot(px - 2, py, C.glow, a); col.dot(px + 2, py, C.glow, a); }

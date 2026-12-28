@@ -1,32 +1,36 @@
 ---
 import type { CollectionEntry } from 'astro:content';
-// A ranked catch. The entry with a ledger is the headline feat; the rest are one-line rows.
+import Text from './Text.astro';
+// The search deployments share a panel, demos are a short list, and each agent is a row led by its figure.
 const { entry } = Astro.props as { entry: CollectionEntry<'work'> };
-const { catch: c, title, line, link, ledger } = entry.data;
+const { group, catch: c, title, line, link, ledger, demos } = entry.data;
 ---
+{group && <h3 class="group">{group}</h3>}
 {ledger ? (
   <article id={entry.id} class="feat">
-    <p class="catch"><b>{c.value}</b> <span>{c.label}</span></p>
-    <h3>{title}</h3>
     <ol class="strip">
       {ledger.map(r => (
         <li>
           <a href={r.href}>
-            <b>{r.prefix && <i>{r.prefix} </i>}{r.figure}</b>
+            <b>{r.figure}</b>
             <span>{r.who}&nbsp;<span aria-hidden="true">↗</span></span>
           </a>
           <small>{r.note}</small>
         </li>
       ))}
     </ol>
-    <p class="line">{line}</p>
+    {line && <p class="line"><Text text={line} /></p>}
+  </article>
+) : demos ? (
+  <article id={entry.id}>
+    <dl class="services">{demos.map(d => <div><dt>{d.name}</dt><dd><Text text={d.line} /></dd></div>)}</dl>
   </article>
 ) : (
   <article id={entry.id} class="row">
-    <p class="catch"><b>{c.prefix && <i>{c.prefix} </i>}{c.value}</b></p>
+    {c && <p class="catch"><b>{c.prefix && <i>{c.prefix} </i>}{c.value}</b> <span>{c.label}</span></p>}
     <div>
-      <h3>{title}</h3>
-      <p class="line">{line}</p>
+      <h4>{title}</h4>
+      {line && <p class="line"><Text text={line} /></p>}
       {link && <a class="project-link" href={link.href}>{link.text} <span aria-hidden="true">↗</span></a>}
     </div>
   </article>

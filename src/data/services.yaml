@@ -22,6 +22,5 @@
 - id: ptk
   order: 6
   name: ptk
-  figure: "76%"
-  body: 76% fewer LLM tokens on JSON, code and logs with Python Token Killer, my open-source library. No dependencies, on PyPI.
-  link: { href: "https://github.com/amahi2001/python-token-killer", text: Source and benchmarks }
+  body: Python Token Killer, a small open-source library that trims JSON, code and logs before they reach a model.
+  link: { href: "https://github.com/amahi2001/python-token-killer", text: Source }

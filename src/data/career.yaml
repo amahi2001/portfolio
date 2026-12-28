@@ -1,26 +1,24 @@
-# Newest first. `proof` links each job to the work cards it produced, so the
-# career log says when and where without restating the cards.
+# Newest first. The work section covers the projects, so a body here adds only what it leaves out.
 - id: squirro-mts
   order: 1
   dates: Nov 2026 – now
   org: Squirro
   logo: squirro
   role: Member of Technical Staff
-  body: Back at Squirro, this time building the enterprise GenAI platform instead of demoing it.
+  body: Back at Squirro, now building the enterprise GenAI platform itself.
 - id: llamaindex
   order: 2
   dates: Jun – Oct 2026
   org: LlamaIndex
   logo: llamaindex
   role: Applied AI Solutions Architect
-  proof: [extraction]
 - id: squirro-se
   order: 3
   dates: May 2024 – Jun 2026
   org: Squirro
   logo: squirro
   role: Solutions Engineer, Generative AI
-  proof: [on-record, graph-rag, agents]
+  body: Built the internal assistant our US teams use to answer RFPs, write code and draft emails.
 - id: nypl
   order: 4
   dates: Aug 2022 – May 2024

@@ -23,9 +23,14 @@ const profile = JSON.parse(html.match(/<script type="application\/ld\+json">(.*?
 assert.equal(profile.mainEntity.name, 'Abrar Mahi');
 const role = profile.mainEntity.jobTitle + ' at ' + profile.mainEntity.worksFor.name;
 for (const source of [md, llms, html]) assert(source.includes(role), 'Current role mismatch');
-for (const name of ['LlamaIndex', 'Python Token Killer', 'Graph RAG', 'Jun – Oct 2026', '14,000+', 'Henkel', 'Biggest catch first', 'abrar-homeserver', 'Squirro', 'NASA Goddard', 'Hunter College', 'Nextcloud', 'Jellyfin', 'AdGuard Home', 'NixOS']) {
+for (const name of ['LlamaIndex', 'Python Token Killer', 'Graph RAG', 'Jun – Oct 2026', '14,000+', '30+ organizations', 'abrar-homeserver', 'Squirro', 'NASA Goddard', 'Hunter College', 'Nextcloud', 'Jellyfin', 'AdGuard Home', 'NixOS']) {
   assert(md.includes(name), name);
 }
+assert.doesNotMatch(html + md + llms, /henkel|76%/i, 'Clients go by sector, and the ptk figure is retired');
+for (const fact of ['30+', '14,000+', '82%', '94%', '1,500+', '3,300', 'investment proposals']) {
+  assert.equal(md.toLowerCase().split(fact).length - 1, 1, 'The page repeats ' + fact);
+}
+assert.doesNotMatch(html + llms, /\*\*/, 'Key-phrase markers leaked into the page');
 assert(md.startsWith('# Abrar Mahi'));
 assert(llms.startsWith('# Abrar Mahi\n\n> '));
 assert(llms.includes('https://amahi.dev/index.md'));
@@ -37,8 +42,7 @@ assert.doesNotMatch(html, /\sstyle="/, 'Inline style attributes break the server
 assert.doesNotMatch(html, /<script(?![^>]*(?:type="application\/ld\+json"|src=))/, 'Inline scripts break the server CSP');
 assert.doesNotMatch(md, /undefined/);
 for (const f of ['card.png', 'surface-dawn.webp', 'surface-day.webp', 'surface-night.webp', 'surface-night-twinkle.webp', 'statue-dusk.webp', 'statue-night.webp', 'ferry-dusk.webp', 'ferry-night.webp', 'surface-night-lit-a.webp', 'surface-night-lit-b.webp', 'surface-night-lit-c.webp', 'surface-night-lit-beacon.webp', 'ibm-plex-sans.woff2']) assert(existsSync('out/assets/' + f), f);
-assert.equal([...html.matchAll(/<article id=/g)].length, 4, 'four ranked catches');
+assert.equal([...html.matchAll(/<article id=/g)].length, 6, 'four agents, search and demos');
 assert.match(css, /\.kind\b[^{]*\{[^}]*var\(--mono\)/, 'career dates need their mono style');
-assert(md.includes('76% fewer LLM tokens'), 'ptk figure needs its unit');
 assert.doesNotMatch(html + md, /p\. 9|~40%/, 'row figures are a number or a word label');
 console.log('Verified public files, local links, fragments, structured data and Markdown content.');
