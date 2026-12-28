@@ -6,6 +6,5 @@
 /rooftop.source
 __pycache__/
 /.agents/skills/impeccable/
-/.vercel-redirect/
 /.astro/
 .DS_Store

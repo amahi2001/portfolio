@@ -5,6 +5,7 @@ const server = Bun.serve({
   hostname: '127.0.0.1', port: 0,
   fetch(req) {
     const { pathname } = new URL(req.url);
+    if (pathname === '/stats/script.js') return new Response('', { headers: { 'Content-Type': 'text/javascript' } });
     if (pathname === '/') return new Response(Bun.file('out/index.html'), {
       headers: { 'Content-Security-Policy': "script-src 'self'; style-src 'self'" },
     });

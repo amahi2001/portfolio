@@ -45,7 +45,9 @@ Run `bun run test` in the devbox from a clean release commit. On the host, insta
 
 The host configuration is in [the NixOS web module](https://github.com/amahi2001/abrar-homeserver/blob/main/web.nix). It owns HTTPS, certificate renewal, and the canonical www redirect. The public directory contains editorial descriptions of services. The dashboard and service hosts have their own access controls.
 
-The legacy Vercel configuration builds a redirect to the canonical domain when deployed. The homepage and its assets are served by the home server.
+Nginx serves Umami at `/stats/script.js` and forwards events to `/stats/api/send`. Both paths stay on the same origin under the existing CSP. The dashboard is private to Tailscale. The public website ID in `Head.astro` identifies the site in Umami. Keep it in sync if you recreate the site.
+
+The tracker runs only on `amahi.dev`, respects Do Not Track and omits query strings and URL fragments. Local previews work without Umami.
 
 ## Impeccable for Codex
 

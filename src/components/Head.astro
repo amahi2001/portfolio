@@ -47,3 +47,15 @@ const graph = {
 <meta property="og:image:alt" content="Abrar Mahi, AI engineer in New York. Pixel art of a yellow submarine in New York Harbor at sunset." />
 <meta name="twitter:card" content="summary_large_image" />
 <script type="application/ld+json" set:html={JSON.stringify(graph)} />
+{import.meta.env.PROD && (
+  <script
+    is:inline
+    defer
+    src="/stats/script.js"
+    data-website-id="9e544862-49ed-4ab9-abd0-61e976e2db73"
+    data-domains="amahi.dev"
+    data-do-not-track="true"
+    data-exclude-search="true"
+    data-exclude-hash="true"
+  ></script>
+)}

@@ -6,9 +6,16 @@ const md = readFileSync('out/index.md', 'utf8');
 const llms = readFileSync('out/llms.txt', 'utf8');
 const sitemap = readFileSync('out/sitemap.xml', 'utf8');
 assert.equal([...html.matchAll(/<h1\b/g)].length, 1);
-const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]);
+const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map(m => m[1]);
 assert.equal(new Set(ids).size, ids.length);
+const trackers = html.match(/<script [^>]*data-website-id="[^"]*"[^>]*>/g) ?? [];
+assert.equal(trackers.length, 1);
+assert.match(trackers[0], /\sdefer\b/);
+assert.match(trackers[0], /src="\/stats\/script\.js"/);
+assert.match(trackers[0], /data-domains="amahi\.dev"/);
+for (const flag of ['do-not-track', 'exclude-search', 'exclude-hash']) assert(trackers[0].includes(`data-${flag}="true"`));
 for (const [, ref] of html.matchAll(/(?:href|src)="([/#][^"]*)"/g)) {
+  if (ref === '/stats/script.js') continue; // Served by nginx from Umami.
   if (ref.startsWith('#')) assert(ids.includes(ref.slice(1)), ref);
   else assert(existsSync('out' + new URL(ref, 'https://amahi.dev').pathname), ref);
 }
