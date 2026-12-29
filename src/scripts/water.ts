@@ -343,7 +343,9 @@ export function startWater(sub: HTMLElement, view: View) {
     readyAt = t + 1.6;
   }
 
+  let launched = -Infinity;
   function splash(x: number, y: number, w: number) {
+    launched = t;
     // Two fans of spray. Heights are relative to the moving waterline.
     spray = [-1, 1].flatMap(side => Array.from({ length: 12 }, (_, i) => ({ x: x + side * w * rand(.39, .5), y: 0, vx: side * (14 + 48 * i / 11), vy: -(88 - 38 * i / 11 + rand(-7, 7)) })));
     for (let i = 0; i < 16; i++) bubbles.push({ x0: x + rand(-10, 10), x, y: y + rand(2, 14), r: rand(.6, 2.4), vy: -rand(4, 14), ph: rand(0, TAU), wob: 1, top: y + 1 });
@@ -754,10 +756,10 @@ export function startWater(sub: HTMLElement, view: View) {
     raf = 0;
     if (!on || document.hidden) return;
     raf = requestAnimationFrame(frame);
-    // Ambient pixels can idle at 30 Hz. Render every frame during scrolling and reactions.
+    // Ambient pixels can idle at 30 Hz, and so can the cursor's bubbles and spray. Render every frame during scrolling and reactions.
     const elapsed = now - t0;
     const idle = scrollY === lastY && Math.abs(vel) < .1 && !press &&
-      !rings.length && !locks.length && !spray.length && !silt.length && !effects.size && t - hailed > 3.1;
+      !rings.length && !locks.length && !silt.length && t - launched > 1.3 && !effects.size && t - hailed > 3.1;
     if (idle && elapsed < 32) return;
     t0 = now;
     const hull = step(Math.min(.05, elapsed / 1000), elapsed / 1000);
