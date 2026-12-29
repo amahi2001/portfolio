@@ -359,7 +359,8 @@ export function startWater(sub: HTMLElement, view: View) {
   const fish = minnow(), aim = { x: 0, y: 0 };
   let stirred = -Infinity, lampAt = -Infinity, held = 0, lamp = 0, lap = 0;
   // Without a mouse the fish keeps the sub company, and comes to look at a tap.
-  const touch = matchMedia('not all and (any-pointer:fine)');
+  // Ask about the main pointer: iOS claims `any-pointer:fine` on an iPhone.
+  const touch = matchMedia('(pointer:coarse)');
   let call: { x: number; y: number; until: number } | undefined;
   function chase(dt: number) {
     const wl = waterline(), escort = touch.matches && !mouse;

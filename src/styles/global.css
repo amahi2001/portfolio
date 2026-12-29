@@ -37,7 +37,7 @@
 /* Pixel cursors, drawn by scripts/cursors.py. The browser moves them, so they never lag behind the page.
    Without them each rule falls back to the system cursor, which stays for readers who ask for more contrast. */
 @supports (cursor:image-set(url(x) 2x) 0 0,auto) {
-  @media (any-pointer:fine) {
+  @media (pointer:fine) {
     :root {
       --arrow:image-set(url("../assets/cursor-arrow.png") 2x) 1 1,default;
       --point:image-set(url("../assets/cursor-link.png") 2x) 12 1,pointer;

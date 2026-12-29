@@ -302,7 +302,7 @@ async function checkEscort(page) {
 // Pixel cursors load, and links, text and the sub keep the shapes readers expect.
 async function checkCursor(page, still) {
   const issues = await page.evaluate(async () => {
-    if (!matchMedia('(any-pointer:fine)').matches) return [];
+    if (!matchMedia('(pointer:fine)').matches) return [];
     const issues = [];
     for (const [selector, art, fallback] of [['h1', 'arrow', 'default'], ['.lead', 'text', 'text'], ['.button', 'link', 'pointer'], ['nav a', 'link', 'pointer'], ['.sub', 'grab', 'grab']]) {
       const { cursor, pointerEvents } = getComputedStyle(document.querySelector(selector));
