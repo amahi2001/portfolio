@@ -329,7 +329,7 @@ async function checkCursor(page, still) {
     const count = (top, height) => {
       const { data } = canvas.getContext('2d').getImageData((x - 40) * k, top * k, 80 * k, height * k);
       let n = 0;
-      for (let i = 3; i < data.length; i += 4) n += data[i] > 0;
+      for (let i = 3; i < data.length; i += 4) n += data[i] === 255; // light is see-through
       return n;
     };
     return { above: count(sea - 60, 54), below: count(sea + 12, 100) };
@@ -424,6 +424,25 @@ async function checkLog(page, met) {
   assert.equal(log.slots, met.length);
   assert(log.hidden.length === 6 - met.length && log.hidden.every(name => name === '???'), 'The log gives away a name');
   assert.equal(log.says, `${met.length} of 6 met. ` + (met.length === 6 ? 'The crab is impressed.' : 'Someone is still hiding.'));
+}
+
+// Chromium redraws the whole window on every frame for a blended layer, or for a tilted one outside a parent with a filter.
+async function checkLayers(page) {
+  assert.deepEqual(await page.evaluate(async () => {
+    const found = new Set();
+    for (const top of [innerHeight * .4, document.querySelector('.twilight').offsetTop + innerHeight * .6, document.documentElement.scrollHeight - innerHeight * 1.3]) {
+      scrollTo({ top, behavior: 'instant' });
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      for (const el of document.body.querySelectorAll('*')) {
+        const { mixBlendMode, transform, rotate } = getComputedStyle(el);
+        const contained = () => { for (let up = el.parentElement; up; up = up.parentElement) if (getComputedStyle(up).willChange === 'filter') return true; };
+        if (mixBlendMode !== 'normal') found.add('blend ' + el.className);
+        if ((rotate !== 'none' || transform !== 'none' && Math.abs(new DOMMatrix(transform).b) > .001) && !contained()) found.add('tilt ' + el.className);
+      }
+    }
+    scrollTo({ top: 0, behavior: 'instant' });
+    return [...found];
+  }), []);
 }
 
 // A ping by hand frames the results on screen and sounds. The sub's own pings do neither.
@@ -717,7 +736,7 @@ async function checkPage(browser, width, height, sky, mode = '') {
     }
     if (sky === 'night' && width >= 1280) { await checkMoon(page); await checkCanvas(page); await checkConsole(page); }
     if (mode === 'fallback') await checkLamp(page);
-    if (!mode && width >= 768) await checkFlakes(page);
+    if (!mode && width >= 768) { await checkFlakes(page); await checkLayers(page); }
     await page.evaluate(async () => {
       scrollTo({ top: 0, behavior: 'instant' });
       // The lamp check can end on the deck, so let the page notice the sub has left.

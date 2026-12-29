@@ -206,6 +206,10 @@ body::after { content:""; position:fixed; inset:0; z-index:10; pointer-events:no
 .creature.is-live img { visibility:hidden; }
 .puppet { position:absolute; height:auto; image-rendering:pixelated; }
 .oarfish,.octopus,.crab { position:absolute; pointer-events:none; image-rendering:pixelated; height:auto; }
+/* A tilted layer makes Chromium redraw the whole window on every frame, four times the work on a wide monitor.
+   Inside a parent with a filter, only the tilted part is drawn again. */
+.tilted,.traveler { will-change:filter; }
+.tilted { position:absolute; inset:0; z-index:2; }
 .oarfish,.octopus { z-index:2; translate:0 calc(-18svh * var(--swim)); transition:filter .4s; }
 .oarfish { width:min(35vw,36rem); left:3%; top:73%; rotate:-9deg; }
 /* Whole art pixels, the same size as the angler's beside it. */
@@ -451,7 +455,6 @@ mark { background:none; color:var(--amber); }
 .docking-range { position:absolute; right:0; bottom:0; height:62svh; width:1px; view-timeline-name:--dock-run; pointer-events:none; }
 @media (width <= 47rem) { .berth { z-index:3; } }
 .fx { position:fixed; left:0; top:0; z-index:3; pointer-events:none; }
-.fx.light { mix-blend-mode:screen; }
 .minnow { will-change:transform; }
 .minnow.faded { opacity:.3; }
 /* Creatures light up when the sonar passes. */

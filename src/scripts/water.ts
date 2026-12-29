@@ -1,7 +1,7 @@
 // Ambient water, drawn as pixel art, and everything the sonar and the landing set off.
 // Effects render into a small buffer on the same grid as the scenery, then
 // scale up with hard pixels. A colour pass holds bubbles, snow and plankton;
-// a light pass is added on top with a screen blend. Fades and glows use
+// a light pass fills the gaps between them before it is shown. Fades and glows use
 // ordered (Bayer) dithering and stepped falloff instead of alpha and blur.
 // Buffer, dithering and glow approach adapted from Sprite Fusion's
 // pixel-art-vfx (MIT, Copyright (c) 2026 Hugo Duprez; see /assets/licenses).
@@ -47,18 +47,11 @@ const rand = (a: number, b: number) => a + Math.random() * (b - a);
 const wrap = (v: number) => (v % 1 + 1) % 1;
 
 class Buffer {
-  canvas = document.createElement('canvas'); w = 0; h = 0;
-  private ctx = this.canvas.getContext('2d')!;
-  private image!: ImageData;
+  w = 0; h = 0;
+  image!: ImageData;
   pixels = new Uint32Array();
-  constructor(name: string) { this.canvas.className = 'fx ' + name; this.canvas.setAttribute('aria-hidden', 'true'); document.body.append(this.canvas); }
-  size(w: number, h: number, s: number) {
-    this.w = this.canvas.width = w; this.h = this.canvas.height = h;
-    this.canvas.style.width = w * s + 'px'; this.canvas.style.height = h * s + 'px';
-    this.image = this.ctx.createImageData(w, h); this.pixels = new Uint32Array(this.image.data.buffer);
-  }
+  size(w: number, h: number) { this.w = w; this.h = h; this.image = new ImageData(w, h); this.pixels = new Uint32Array(this.image.data.buffer); }
   clear() { this.pixels.fill(0); }
-  flush() { this.ctx.putImageData(this.image, 0, 0); }
   set(x: number, y: number, c: number) { x |= 0; y |= 0; if (x >= 0 && y >= 0 && x < this.w && y < this.h) this.pixels[y * this.w + x] = c; }
   /** Fades by dithering. */
   dot(x: number, y: number, c: number, a: number) { x = Math.floor(x); y = Math.floor(y); if (a >= 1 || a > bayer(x, y)) this.set(x, y, c); }
@@ -75,10 +68,24 @@ class Buffer {
   }
 }
 
+/** Fills the gaps between the colours with light. A `mix-blend-mode` on a layer this big would make the browser redraw
+ *  the whole window off screen on every frame, so the light turns into see-through colour here instead. */
+function mix(color: Uint32Array, light: Uint32Array) {
+  for (let i = 0; i < light.length; i++) {
+    const l = light[i];
+    if (!l || color[i]) continue;
+    const r = l & 255, g = l >> 8 & 255, b = l >> 16 & 255, a = Math.max(r, g, b), k = 255 / a;
+    if (a) color[i] = (a << 24 | b * k << 16 | g * k << 8 | r * k) >>> 0;
+  }
+}
+
 interface Bubble { x: number; y: number; x0: number; r: number; vy: number; ph: number; wob: number; top: number; shy?: boolean }
 
 export function startWater(sub: HTMLElement, view: View) {
-  const col = new Buffer('color'), light = new Buffer('light');
+  const col = new Buffer(), light = new Buffer();
+  const canvas = Object.assign(document.createElement('canvas'), { className: 'fx color' }), ctx = canvas.getContext('2d')!;
+  canvas.setAttribute('aria-hidden', 'true');
+  document.body.append(canvas);
   const marks = $$('mark'), facts = $$('.facts'), berth = $('.berth img'), dark = $('.dark');
   const turtle = $('.reef .creature'), whale = $('.twilight .creature'), angler = $('.abyss .creature');
   const oarfish = $<HTMLCanvasElement>('.oarfish'), octopus = $<HTMLCanvasElement>('.octopus'), crab = $<HTMLCanvasElement>('.crab');
@@ -119,7 +126,7 @@ export function startWater(sub: HTMLElement, view: View) {
     sea = harbor.offsetHeight * .47;
     S = clamp(Math.round(Math.max(innerWidth / 512, innerHeight / 341)), 2, 6);
     const w = Math.ceil(innerWidth / S), h = Math.ceil(innerHeight / S);
-    if (w !== BW || h !== BH || S !== was) { BW = w; BH = h; col.size(w, h, S); light.size(w, h, S); }
+    if (w !== BW || h !== BH || S !== was) { BW = canvas.width = w; BH = canvas.height = h; canvas.style.width = w * S + 'px'; canvas.style.height = h * S + 'px'; col.size(w, h); light.size(w, h); }
     lines.length = 0;
     textY = NaN;
     const range = document.createRange();
@@ -853,7 +860,8 @@ export function startWater(sub: HTMLElement, view: View) {
       for (let a = t * .7 % .6; a < TAU; a += .6) light.glow(r.x + Math.cos(a) * r.r, r.y + Math.sin(a) * r.r, 4, C.lit, .35 * fade);
     }
 
-    col.flush(); light.flush();
+    mix(col.pixels, light.pixels);
+    ctx.putImageData(col.image, 0, 0);
   }
 
   let swam = 0;

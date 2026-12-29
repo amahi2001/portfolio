@@ -24,7 +24,7 @@ const { cls, id, depth, name, labelledby, creature, animal, pingAt, facts = [] }
     </div>}
     {creature && <div class="fore"></div>}
     {cls === 'abyss' && <div class="dark"></div>}
-    {cls === 'twilight' && <canvas class="oarfish" width="160" height="54" data-animal="Oarfish" data-ping-at="810" hidden></canvas>}
+    {cls === 'twilight' && <div class="tilted"><canvas class="oarfish" width="160" height="54" data-animal="Oarfish" data-ping-at="810" hidden></canvas></div>}
     {cls === 'abyss' && <canvas class="octopus" width="128" height="109" data-animal="Octopus" data-ping-at="2750" hidden></canvas>}
     <div class="marine-snow"></div>
     {facts.length > 0 && <div class="facts">{facts.map(text => <p>{text}</p>)}</div>}

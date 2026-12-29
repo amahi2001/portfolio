@@ -10,7 +10,9 @@ const near = (d: number) => ((d + 180) % 360 + 360) % 360 - 180;
 export type SolidSub = Awaited<ReturnType<typeof solidSub>>;
 export async function solidSub(sub: HTMLElement) {
   const art = new Image(); art.src = side; await art.decode();
-  const { width, height } = art, read = Object.assign(document.createElement('canvas'), { width, height }).getContext('2d')!;
+  // The first image drawn on a readable canvas costs several ms. Paying it here, while the page is idle, spares the
+  // painted animals from paying it mid-scroll.
+  const { width, height } = art, read = Object.assign(document.createElement('canvas'), { width, height }).getContext('2d', { willReadFrequently: true })!;
   read.drawImage(art, 0, 0);
   // Building the hull scans half a million cells. Keep it off the scrolling thread.
   const worker = new Worker(new URL('./sub-worker.ts', import.meta.url), { type: 'module' });
