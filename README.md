@@ -28,7 +28,7 @@ bun run dev     # live reload on port 3000
 
 The submarine builds its voxel model in a same-origin module worker, then transfers the model to the page and exits. Keep the hashed worker script with the other files in `out/_astro/`. The still image remains available if workers are blocked. A saved pause defers the model until Resume.
 
-To check the built site in Chromium and WebKit, install the Playwright browsers once with `bunx playwright install chromium webkit`. Then run `bun run test:browser`. It uses a temporary loopback server, checks phone and desktop widths and exercises the landing, navigation, motion controls and fallbacks. It also measures the contrast of the opening text under each sky and looks for the ferry, the moon and the lamp where they should be. The toolbar test models two different viewport heights. Also check Safari on an iPhone with its address bar expanded and collapsed before release.
+To check the built site in Chromium and WebKit, install the Playwright browsers once with `bunx playwright install chromium webkit`. Then run `bun run test:browser`. It uses a temporary loopback server, checks phone and desktop widths and exercises the landing, navigation, motion controls and fallbacks. It also measures the contrast of the opening text under each sky and looks for the ferry, the moon and the lamp where they should be. The toolbar test models two different viewport heights. The iOS Simulator shows what those engines cannot: Safari draws the page behind the status bar and its floating toolbar. Also check Safari on an iPhone with its address bar expanded and collapsed before release.
 
 ## Agent skills
 

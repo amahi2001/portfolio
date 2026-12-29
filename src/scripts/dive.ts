@@ -34,6 +34,8 @@ if (!reduce) {
     return whole;
   }));
   text.replaceWith(name);
+  // The browser keeps restyling moving letters even far below the harbor, so they rest while out of view.
+  new IntersectionObserver(([e]) => h1.classList.toggle('away', !e.isIntersecting)).observe(h1);
 }
 
 const zones = $$('.zone').map(el => {
@@ -203,10 +205,11 @@ addEventListener('resize', () => refresh(true));
 const layout = new ResizeObserver(() => refresh(true));
 for (const z of zones) layout.observe(z.el);
 
-// Warm the deeper scenery when the dive starts. Readers who stay in the harbor can skip it.
+// Warm the scenery one zone below and above the reader. Those who stay in the harbor skip the deep water.
+const scenery = [[], [reef], [twilight], reduce ? [abyss] : [abyss, octopus]];
 addEventListener('scroll', () => {
-  for (const src of [reef, twilight, abyss, octopus]) Object.assign(new Image(), { fetchPriority: 'low', src });
-}, { once: true, passive: true });
+  for (const near of [zone + 1, zone - 1]) for (const src of scenery[near]?.splice(0) ?? []) Object.assign(new Image(), { fetchPriority: 'low', src });
+}, { passive: true });
 
 console.log('%c amahi.dev %c you found the engine room. the sub, the sonar and this page: github.com/amahi2001/portfolio',
   'background:#ffd08b;color:#071b2d;font-weight:700', 'color:#a7f8dc');

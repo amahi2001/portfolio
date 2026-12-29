@@ -67,6 +67,8 @@ main a:not(.button) { color:var(--seafoam); text-decoration-color:#a7f8dc80; }
 main a:not(.button):hover { color:var(--light); text-decoration-color:currentColor; }
 ::selection { color:var(--ink); background:var(--seafoam); }
 .skip { position:fixed; top:.5rem; left:.5rem; z-index:11; background:var(--ink); padding:.6rem 1rem; transform:translateY(-160%); }
+/* Safari shows what lies above the page behind the iPhone status bar, so moving it away is not enough. */
+.skip:not(:focus) { opacity:0; }
 .skip:focus { transform:none; }
 .chroma { text-shadow:-3px 2px 0 #ff6b7ad9, 3px -2px 0 #4de3ffbf, 0 0 28px #4de3ff40; }
 .dot { color:var(--amber); text-shadow:none; }
@@ -167,10 +169,12 @@ nav a[aria-current]::after { opacity:1; }
 /* CRT scanlines and a vignette that deepens on the way down. */
 body::after { content:""; position:fixed; inset:0; z-index:10; pointer-events:none;
   background:repeating-linear-gradient(0deg,#0000000f 0 1px,transparent 1px 3px), radial-gradient(ellipse at 50% 45%,transparent 55%,#01081040 100%); }
-.vignette { position:fixed; inset:0; z-index:10; pointer-events:none; opacity:0; background:radial-gradient(ellipse at 50% 45%,transparent 50%,#01081080 100%); }
+/* Its own layer, so deepening it does not repaint the screen on every frame of a scroll. */
+.vignette { position:fixed; inset:0; z-index:10; pointer-events:none; opacity:0; will-change:opacity; background:radial-gradient(ellipse at 50% 45%,transparent 50%,#01081080 100%); }
 
 /* ── Zones and their scenery ──────────────────────────────────────────── */
-.zone { display:grid; position:relative; isolation:isolate; view-timeline-name:--zone; }
+/* The background continues the scenery below 100dvh, where Safari's floating toolbar shows more of the page. */
+.zone { display:grid; position:relative; isolation:isolate; view-timeline-name:--zone; background:var(--end); }
 .ocean,.walk { grid-area:1 / 1; }
 /* Scenery out of sight is not styled or painted until the reader comes near it. */
 .ocean { position:sticky; top:0; align-self:start; height:100vh; height:100dvh; overflow:hidden; pointer-events:none; background:var(--water); content-visibility:auto; }
@@ -210,13 +214,14 @@ body::after { content:""; position:fixed; inset:0; z-index:10; pointer-events:no
 .surface .ocean { position:relative; height:100%; align-self:stretch; }
 .surface .landscape { --art-w:max(round(up,100vw,512px),round(up,100svh * 1.5015,512px)); inset:0 0 auto; height:100svh; mask-image:linear-gradient(black 76%,transparent); }
 .reef { view-timeline-name:--zone, --at-work;
-  --water:#0a4551; --seam:#0a4551; --end:#082b47; --shade:#063140ed; --art:url("../assets/reef.webp"); --fore:url("../assets/reef-fore.webp");
+  --water:#0a4551; --seam:#0a4551; --end:#082b47; --shade:#063140ed; --shade-edge:#0631406b; --art:url("../assets/reef.webp"); --fore:url("../assets/reef-fore.webp");
   --left:67%; --top:40%; --size:clamp(8rem,18vw,18rem); --native:160px; --x0:18%; --x1:-45%; --y0:50%; --y1:-45%; }
 .twilight { view-timeline-name:--zone, --at-career;
-  --water:#082b47; --seam:#082b47; --end:#07192d; --shade:#0a1938e6; --reading-direction:270deg; --art:url("../assets/twilight.webp"); --fore:url("../assets/twilight-fore.webp");
+  --water:#082b47; --seam:#082b47; --end:#07192d; --shade:#0a1938e6; --shade-edge:#0a193868; --reading-direction:270deg; --art:url("../assets/twilight.webp"); --fore:url("../assets/twilight-fore.webp");
   --left:8%; --top:36%; --size:clamp(11rem,28vw,30rem); --native:150px; --x0:18%; --x1:-31%; --y0:58%; --y1:-48%; }
 .abyss { view-timeline-name:--zone, --at-server; overflow-x:clip; /* the landing shakes the scene sideways */
-  --water:#07192d; --seam:#07192d; --end:#061322; --shade:#06182de8; --art:url("../assets/abyss.webp"); --fore:url("../assets/abyss-fore.webp");
+  background:#030b14; /* --end once .dark is over it */
+  --water:#07192d; --seam:#07192d; --end:#061322; --shade:#06182de8; --shade-edge:#06182d68; --art:url("../assets/abyss.webp"); --fore:url("../assets/abyss-fore.webp");
   --left:76%; --top:28%; --size:clamp(8rem,16vw,16rem); --native:128px; --x0:-32%; --x1:16%; --y0:53%; --y1:-43%; }
 @media (width <= 47rem) {
   .surface { --focal-x:.62; }
@@ -231,7 +236,7 @@ body::after { content:""; position:fixed; inset:0; z-index:10; pointer-events:no
   .oarfish,.octopus { left:calc(100% - var(--lane) + 1.4rem); translate:0 calc(-9svh * var(--swim)); }
   .oarfish { width:8.6rem; top:76%; margin-left:-1.9rem; rotate:-79deg; }
   .octopus { width:4.8rem; top:30%; }
-  .zone:not(.surface) .ocean::before { z-index:2; background:linear-gradient(90deg,var(--shade) 58%,color-mix(in srgb,var(--shade) 45%,transparent)); }
+  .zone:not(.surface) .ocean::before { z-index:2; background:linear-gradient(90deg,var(--shade) 58%,var(--shade-edge)); }
 }
 
 /* Depth facts sit in the sticky scenery, in a spot each zone keeps clear of
@@ -414,7 +419,7 @@ mark { background:none; color:var(--amber); }
 .traveler { position:fixed; inset:0 auto auto 0; width:100%; height:0; z-index:4; pointer-events:none; }
 .launch { position:absolute; left:var(--park-x); top:var(--park-y); width:var(--hull-size); }
 .launch,.dock-approach { transform-origin:top left; }
-.sub { position:relative; aspect-ratio:250/228; display:block; touch-action:pan-y; user-select:none; }
+.sub { position:relative; aspect-ratio:250/228; display:block; touch-action:pan-y pinch-zoom; user-select:none; }
 /* The hull is 48 art pixels long in a 60-pixel square, which leaves room to turn. */
 .sub > * { position:absolute; left:50%; top:50%; width:125%; height:auto; aspect-ratio:1; translate:-50% -50%; }
 .sub.is-solid img { visibility:hidden; }
@@ -476,7 +481,11 @@ mark { background:none; color:var(--amber); }
 .ferry:enabled { cursor:pointer; }
 .ferry:enabled:is(:hover,:focus-visible,:active) span { filter:brightness(1.35) drop-shadow(0 0 6px #ffd08b80); }
 /* City lights: three sets of windows and a red beacon on the tallest spire. */
-.lit { display:none; }
+/* Each set is a layer of its own, so it covers only the strip of the art with windows in it: rows 84 to 160 of 341.
+   The strip starts on a whole pixel, or its windows would land a hair off the ones in the harbor. */
+.lit { display:none; --px:calc(var(--art-w) / 512); --art-top:calc((100svh - 341 * var(--px)) * .47); --strip:round(down,var(--art-top) + 84 * var(--px),1px);
+  inset:var(--strip) 0 auto; height:calc(77 * var(--px)); background-position:calc(var(--focal-x) * 100%) calc(var(--art-top) - var(--strip)); }
+@supports not (width:round(up,1px,1px)) { .lit { --strip:0px; height:100%; } }
 [data-sky="night"] .lit { display:block; }
 [data-sky="night"] .lit.a { background-image:url("../assets/surface-night-lit-a.webp"); }
 [data-sky="night"] .lit.b { background-image:url("../assets/surface-night-lit-b.webp"); }
@@ -651,6 +660,9 @@ mark { background:none; color:var(--amber); }
 .fx { transition:opacity .2s var(--ease-out), visibility 0s; }
 .still .fx { opacity:0; visibility:hidden; transition-delay:0s, .2s; }
 .still .vignette { visibility:hidden; }
+/* Only the flicker rests with the letters: a paused power-on would leave the name dim. */
+h1.away { animation-play-state:running, paused; }
+.away .ch { animation-play-state:paused; }
 .still :is(.sub,.ch,.ferry,.lit),.still .surface .landscape::before { animation-play-state:paused; }
 /* The last of a creature's animations is its bob. The others follow the scroll. */
 .still:not(.no-sdt) .creature { animation-play-state:running, paused; }

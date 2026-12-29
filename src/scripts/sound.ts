@@ -13,7 +13,7 @@ const VOICES: Record<string, Voice> = {
   Crab: { type: 'square', hz: [1500, 900], secs: .03, gain: .015, notes: 3 },
 };
 
-let ctx: AudioContext | undefined, rest: ReturnType<typeof setTimeout>;
+let ctx: AudioContext | undefined, rest: ReturnType<typeof setTimeout>, quiet = 0;
 /** Returns when the last note ends. */
 function say(ctx: AudioContext, v: Voice, start: number) {
   for (let n = 0; n < (v.notes ?? 1); n++) {
@@ -45,14 +45,16 @@ export function sonar(replies: { name: string; after: number }[]) {
   // iOS suspends the context when the page goes to the background.
   if (ctx.state !== 'running') void ctx.resume();
   const now = ctx.currentTime;
-  const ends = [say(ctx, PING, now), ...replies.map(({ name, after }) => say(ctx!, VOICES[name], now + after))];
+  // A second ping can end before a whale is done answering the first.
+  quiet = Math.max(quiet, say(ctx, PING, now), ...replies.map(({ name, after }) => say(ctx!, VOICES[name], now + after)));
   // An idle context still costs power, so let it sleep once the last reply has faded.
   clearTimeout(rest);
-  rest = setTimeout(() => void ctx?.suspend(), (Math.max(...ends) - now) * 1000 + 300);
+  rest = setTimeout(() => void ctx?.suspend(), (quiet - now) * 1000 + 300);
 }
 
 export function hush() {
   clearTimeout(rest);
   void ctx?.close();
   ctx = undefined;
+  quiet = 0;
 }
