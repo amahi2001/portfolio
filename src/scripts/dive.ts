@@ -40,7 +40,7 @@ const zones = $$('.zone').map(el => {
   return { el, scene: $('.ocean', el), name: el.dataset.name!, encounters, from, to, top: 0, height: 0 };
 });
 const MAX = zones.at(-1)!.to;
-const depthOut = $('.sounder b'), nameOut = $('.zone-name'), pips = $$('.pips i'), ruler = $('.ruler'), you = $('.you'), vignette = $('.vignette');
+const depthOut = $('.sounder b').appendChild(new Text()), nameOut = $('.zone-name'), pips = $$('.pips i'), ruler = $('.ruler'), you = $('.you'), vignette = $('.vignette');
 const chapters = $$<HTMLAnchorElement>('nav a').map(link => ({ link, el: $(link.hash), start: 0 }));
 const helm = $('.helm'), sub = $('.sub'), surface = $('.surface'), dockRange = $('.docking-range');
 const meters = new Intl.NumberFormat('en-US');
@@ -52,7 +52,14 @@ const ticks = [...zones.slice(1).map(z => z.from), MAX].map(m => {
   return { el, at: 0 };
 });
 
-const view: View = { depth: 0, max: MAX, atBottom: false, onScreen: el => zones.some(z => z.el.contains(el) && z.top < scrollY + vh && z.top + z.height > scrollY), launch: () => 0, dock: () => 0, root: () => 0 };
+const view: View = {
+  depth: 0, max: MAX, atBottom: false,
+  onScreen(el) {
+    const y = scrollY;
+    return zones.some(z => z.top < y + vh && z.top + z.height > y && z.el.contains(el));
+  },
+  launch: () => 0, dock: () => 0, root: () => 0,
+};
 const water = reduce ? undefined : startWater(sub, view);
 const ferry = $<HTMLButtonElement>('.ferry');
 let lastHail = -Infinity;
@@ -102,7 +109,7 @@ function update() {
   view.depth = end - y <= 2 ? MAX : z.from + (z.to - z.from) * clamp((y - from) / (to - from));
   view.atBottom = !next;
   const depth = Math.round(view.depth);
-  depthOut.textContent = meters.format(depth) + ' m';
+  if (depth !== previous || zone < 0) depthOut.data = meters.format(depth) + ' m';
   // Use the same whole metre the reader sees. A jump can skip entire zones.
   const reached = z.encounters.findLast(e => depth >= e.at);
   if (reached?.actor !== encounter) {
@@ -182,9 +189,10 @@ addEventListener('resize', () => refresh(true));
 const layout = new ResizeObserver(() => refresh(true));
 for (const z of zones) layout.observe(z.el);
 
-// Scenery out of sight waits for the reader to come near it, which is late for a jump from the menu.
-// Fetch it once the page has loaded.
-addEventListener('load', () => { for (const src of [reef, twilight, abyss]) Object.assign(new Image(), { fetchPriority: 'low', src }); });
+// Warm the deeper scenery when the dive starts. Readers who stay in the harbor can skip it.
+addEventListener('scroll', () => {
+  for (const src of [reef, twilight, abyss]) Object.assign(new Image(), { fetchPriority: 'low', src });
+}, { once: true, passive: true });
 
 console.log('%c amahi.dev %c you found the engine room. the sub, the sonar and this page: github.com/amahi2001/portfolio',
   'background:#ffd08b;color:#071b2d;font-weight:700', 'color:#a7f8dc');

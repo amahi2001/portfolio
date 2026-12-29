@@ -1,26 +1,32 @@
 // The moving parts are drawn on a small integer grid, including the curves.
 // A frame depends only on the dive clock and the time since a sonar hit.
-import { clamp } from './util.ts';
+import { clamp, hex } from './util.ts';
 
 const { sin, cos, round, PI } = Math;
-const ink = '#081932', cream = '#fff2c0', ice = '#cafff6', glow = '#57f2fb';
-const red = '#bd3555', coral = '#ff724e', peach = '#ffb063';
+const ink = hex(0x081932), cream = hex(0xfff2c0), ice = hex(0xcafff6), glow = hex(0x57f2fb);
+const red = hex(0xbd3555), coral = hex(0xff724e), peach = hex(0xffb063);
 const sides = [-1, 1];
 
 class Pen {
-  constructor(readonly ctx: CanvasRenderingContext2D) {}
-  box(x: number, y: number, w: number, h: number, color: string) {
-    this.ctx.fillStyle = color;
-    this.ctx.fillRect(round(x), round(y), round(w), round(h));
+  readonly pixels: Uint32Array;
+  constructor(readonly image: ImageData) { this.pixels = new Uint32Array(image.data.buffer); }
+  box(x: number, y: number, w: number, h: number, color: number) {
+    const { width, height } = this.image;
+    x = round(x); y = round(y); w = round(w); h = round(h);
+    if (h < 0) { y += h; h = -h; }
+    const end = Math.min(width, x + w), bottom = Math.min(height, y + h);
+    for (let j = Math.max(0, y); j < bottom; j++) {
+      for (let i = Math.max(0, x); i < end; i++) this.pixels[j * width + i] = color;
+    }
   }
-  oval(x: number, y: number, rx: number, ry: number, color: string) {
+  oval(x: number, y: number, rx: number, ry: number, color: number) {
     rx = round(rx); ry = round(ry);
     for (let j = -ry; j <= ry; j++) {
       const span = round(rx * Math.sqrt(1 - (j / (ry + .4)) ** 2));
       this.box(x - span, y + j, span * 2 + 1, 1, color);
     }
   }
-  line(x: number, y: number, dx: number, dy: number, color: string, size = 1) {
+  line(x: number, y: number, dx: number, dy: number, color: number, size = 1) {
     const n = Math.ceil(Math.max(1, Math.abs(dx), Math.abs(dy)));
     for (let j = 0; j <= n; j++) this.box(x + dx * j / n, y + dy * j / n, size, size, color);
   }
@@ -46,16 +52,16 @@ function oarfish(p: Pen, t: number, age: number) {
     const fin = round((2 + r * .55) * (.8 + .25 * wave(x + 9)));
     const shine = Math.abs(134 - x - (age - .1) * 130) < 9;
     p.box(x, h - r - fin, 1, fin + 1, shine ? peach : i % 3 ? red : coral);
-    p.box(x, h - r, 1, r * 2 + 1, '#33569a');
-    p.box(x, h - r + 1, 1, r + 1, shine ? ice : '#75cedb');
-    p.box(x, h + 1, 1, r - 1, '#b4dff2');
-    if (r > 2 && i % 9 < 2) p.box(x, h - 2, 1, 3, '#235079');
+    p.box(x, h - r, 1, r * 2 + 1, hex(0x33569a));
+    p.box(x, h - r + 1, 1, r + 1, shine ? ice : hex(0x75cedb));
+    p.box(x, h + 1, 1, r - 1, hex(0xb4dff2));
+    if (r > 2 && i % 9 < 2) p.box(x, h - 2, 1, 3, hex(0x235079));
     if (i % 5 === 0) p.box(x, h + r, 2, 1, shine ? cream : glow);
     if (shine) p.box(x, h - r, 1, r, ice);
   }
   p.oval(142, y, 9, 7, ink);
-  p.oval(142, y, 9, 6, '#77abda');
-  p.oval(146, y + 1, 8, 4, '#c1e9ea');
+  p.oval(142, y, 9, 6, hex(0x77abda));
+  p.oval(146, y + 1, 8, 4, hex(0xc1e9ea));
   p.line(151, y + 1, 4, -1, ink);
   p.oval(145, y - 2, 3, 3, peach);
   p.oval(145, y - 2, 2, 2, ink);
@@ -71,7 +77,7 @@ function oarfish(p: Pen, t: number, age: number) {
 function dumbo(p: Pen, t: number, age: number) {
   const rush = sin(PI * clamp(age / 1.6)) ** 2, beat = sin(t * 3 + rush * 4);
   const y = round(46 + 2 * cos(t * 1.8) - 10 * rush);
-  const shade = '#351e48', plum = '#643064', rust = '#963b50', rose = '#c95457', apricot = '#f8896c';
+  const shade = hex(0x351e48), plum = hex(0x643064), rust = hex(0x963b50), rose = hex(0xc95457), apricot = hex(0xf8896c);
   // Soft fins taper where they join the mantle.
   function fin(x: number, dir: number, len: number) {
     for (let i = 0; i < len; i++) {
@@ -113,7 +119,7 @@ function dumbo(p: Pen, t: number, age: number) {
     }
   }
   // Mantle shaded in stepped bands, with mottling fixed to the skin.
-  const palette = [shade, plum, '#853955', rust, '#b74452', rose, '#df685c', apricot, '#ffb389'];
+  const palette = [shade, plum, hex(0x853955), rust, hex(0xb74452), rose, hex(0xdf685c), apricot, hex(0xffb389)];
   for (let j = -33; j <= 19; j++) {
     const v = (j + 7) / 26, w = round((26 - v * 3) * Math.sqrt(1 - v * v));
     for (let i = -w; i <= w; i++) {
@@ -127,7 +133,7 @@ function dumbo(p: Pen, t: number, age: number) {
   // Hooded eye with a horizontal pupil and a broken rim of reflected light.
   p.oval(47, y + 3, 10, 8, rust);
   p.oval(46, y + 3, 8, 6, shade);
-  p.oval(45, y + 2, 6, 4, '#e99a59');
+  p.oval(45, y + 2, 6, 4, hex(0xe99a59));
   p.oval(44, y + 2, 6, 2, ink);
   p.box(42, y, 2, 1, cream);
   p.line(38, y - 2, 8, -3, apricot, 2);
@@ -153,25 +159,28 @@ function crab(p: Pen, t: number, age: number) {
     p.line(claw + 2, cy, 1, -3 - salute * 3, coral, 2);
   }
   p.oval(x, y + 5, 11, 6, red);
-  p.oval(x, y, 12, 10, '#843e32');
-  p.oval(x, y - 2, 11, 10, '#df853b');
+  p.oval(x, y, 12, 10, hex(0x843e32));
+  p.oval(x, y - 2, 11, 10, hex(0xdf853b));
   p.box(x - 4, y - 14, 9, 3, peach);
   p.box(x - 10, y - 6, 20, 2, cream);
   p.oval(x, y - 1, 9, 8, peach);
   p.oval(x, y, 8, 7, ink);
-  p.oval(x, y - 2, 7, 5, '#135375');
+  p.oval(x, y - 2, 7, 5, hex(0x135375));
   p.box(x - 5, y - 4, 4, 1, ice);
   for (const dir of sides) p.box(x + dir * 3 - 1, y, 2, 3, salute > .2 ? cream : glow);
 }
 
 export function sprite(canvas: HTMLCanvasElement, kind: 'oarfish' | 'dumbo' | 'crab') {
-  const pen = new Pen(canvas.getContext('2d')!), paint = { oarfish, dumbo, crab }[kind];
+  // Batch the thousands of small strokes into one upload per sprite frame.
+  const ctx = canvas.getContext('2d')!, paint = { oarfish, dumbo, crab }[kind];
+  const pen = new Pen(ctx.createImageData(canvas.width, canvas.height));
   let last = -1;
   return (t: number, age: number) => {
     const frame = Math.floor(t * 16);
     if (frame === last) return;
     last = frame;
-    pen.ctx.clearRect(0, 0, canvas.width, canvas.height);
+    pen.pixels.fill(0);
     paint(pen, t, age);
+    ctx.putImageData(pen.image, 0, 0);
   };
 }

@@ -21,24 +21,26 @@ export function rotZXY(turn: number, pitch: number, roll: number): Mat3 {
   ];
 }
 
-/** Colour, material and normal per cell. A border of empty cells spares every neighbour lookup a bounds check. */
-export interface Volume { size: Vec3; stride: Vec3; origin: number; color: Uint32Array; material: Uint8Array; normal: Int8Array; bounds: Int16Array[] }
+/** Cells share a table of colours, materials and normals. Index zero is empty. */
+export interface Volume { size: Vec3; stride: Vec3; origin: number; cells: Uint16Array; paint: Uint32Array; normal: Int8Array; bounds: Int16Array[] }
 // The two axes that span a slice across x, y or z.
 const ACROSS = [[1, 2], [0, 2], [0, 1]] as const;
 
 export function createVolume(w: number, l: number, h: number) {
   const size: Vec3 = [w, l, h], stride: Vec3 = [1, w + 2, (w + 2) * (l + 2)], origin = stride[0] + stride[1] + stride[2], n = stride[2] * (h + 2);
-  const color = new Uint32Array(n), material = new Uint8Array(n);
+  // A border of empty cells spares every neighbour lookup a bounds check.
+  const color = new Uint32Array(n);
   return {
     set(x: number, y: number, z: number, [r, g, b]: Vec3, m: number) {
       x = Math.round(x); y = Math.round(y); z = Math.round(z);
       if (x < 0 || x >= w || y < 0 || y >= l || z < 0 || z >= h) return;
       const i = origin + x + y * stride[1] + z * stride[2];
-      color[i] = 255 << 24 | b << 16 | g << 8 | r; material[i] = m;
+      color[i] = (m + 1) << 24 | b << 16 | g << 8 | r;
     },
     /** Points every voxel's normal at the empty space around it and notes how far each slice reaches. */
     build(): Volume {
-      const normal = new Int8Array(n * 3), near: number[] = [], tug: number[] = [];
+      const cells = new Uint16Array(n), entries = new Map<number, number>();
+      const paint = [0], normal = [0, 0, 0], near: number[] = [], tug: number[] = [];
       const pull = (d: number, a: number, b: number) => -d * ((a ? 1 : 2) * (b ? 1 : 2) * .125 + (a || b ? 0 : .75));
       for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) for (const z of [-1, 0, 1])
         if (x || y || z) { near.push(x + y * stride[1] + z * stride[2]); tug.push(pull(x, y, z), pull(y, x, z), pull(z, x, y)); }
@@ -62,9 +64,19 @@ export function createVolume(w: number, l: number, h: number) {
           const open = (d: number) => !color[i - d] && !color[i + d], z = open(stride[2]);
           nx = !z && open(1) ? 1 : 0; ny = !z && !nx && open(stride[1]) ? 1 : 0; nz = 1; len = Math.hypot(nx, ny, nz);
         }
-        normal[i * 3] = Math.round(nx / len * 127); normal[i * 3 + 1] = Math.round(ny / len * 127); normal[i * 3 + 2] = Math.round(nz / len * 127);
+        const x = Math.round(nx / len * 127), y = Math.round(ny / len * 127), z = Math.round(nz / len * 127);
+        // 27 bits of paint and 24 bits of normal fit exactly in a JS number.
+        const key = color[i] * 0x1000000 + ((x & 255) << 16 | (y & 255) << 8 | z & 255);
+        let id = entries.get(key);
+        if (id === undefined) {
+          id = paint.length;
+          if (id > 65535) throw new RangeError('Voxel palette exceeds 16 bits');
+          entries.set(key, id);
+          paint.push(color[i]); normal.push(x, y, z);
+        }
+        cells[i] = id;
       }
-      return { size, stride, origin, color, material, normal, bounds };
+      return { size, stride, origin, cells, paint: new Uint32Array(paint), normal: new Int8Array(normal), bounds };
     },
   };
 }
@@ -87,7 +99,7 @@ export function drawVolume({ size, color: out, depth: zs }: Stage, vol: Volume, 
   // The light, turned into the volume's own axes instead of turning every normal.
   const [lx, ly, lz, hx, hy, hz] = [LIGHT, HALF].flatMap(d => [0, 1, 2].map(i => (M[i] * d[0] + M[3 + i] * d[1] + M[6 + i] * d[2]) / 127));
   const step = Math.abs(M[S]) > .3 || Math.abs(down(S)) > .94 ? .5 : 1, last = Math.floor((vol.size[S] - .01) / step);
-  const { color, material, normal } = vol, bounds = vol.bounds[S], su = vol.stride[U], sv = vol.stride[V];
+  const { cells, paint, normal } = vol, bounds = vol.bounds[S], su = vol.stride[U], sv = vol.stride[V];
   for (let k = 0; k <= last; k++) {
     // Nearest slice first, so hidden voxels fail the depth test before any shading.
     const f = (into(S) >= 0 ? last - k : k) * step, s = Math.floor(f), u0 = bounds[s * 4], u1 = bounds[s * 4 + 1], v0 = bounds[s * 4 + 2], v1 = bounds[s * 4 + 3];
@@ -112,10 +124,10 @@ export function drawVolume({ size, color: out, depth: zs }: Stage, vol: Volume, 
       let z = sd + dx * (minX - sx + from) + dy * (y - sy);
       for (let i = y * size + minX + from, end = y * size + minX + to; i <= end; i++, uf += uxFp, vf += vxFp, z += dx) {
         if (z <= zs[i]) continue;
-        const c = base + (uf >> 16) * su + (vf >> 16) * sv, rgb = color[c];
-        if (!rgb) continue;
+        const c = cells[base + (uf >> 16) * su + (vf >> 16) * sv];
+        if (!c) continue;
         zs[i] = z;
-        const m = material[c], nx = normal[c * 3], ny = normal[c * 3 + 1], nz = normal[c * 3 + 2];
+        const rgb = paint[c], m = (rgb >>> 24) - 1, nx = normal[c * 3], ny = normal[c * 3 + 1], nz = normal[c * 3 + 2];
         const lit = nx * lx + ny * ly + nz * lz, shine = nx * hx + ny * hy + nz * hz;
         const tone = m === LAMP ? 1.12 : lit > .52 ? 1.14 : lit > .12 ? 1.01 : lit > -.34 ? .87 : .73;
         const spec = m === SATIN ? shine > .85 ? 18 : 0 : m === CHROME ? shine > .9 ? 50 : shine > .8 ? 22 : 0 : m === GLASS && shine > .88 ? 48 : 0;

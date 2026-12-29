@@ -18,8 +18,9 @@ side.save('src/assets/sub-side.webp', lossless=True, quality=100, method=6)
 
 draw = '''
 import { subRenderer } from './src/scripts/sub-draw.ts';
+import { buildSub } from './src/scripts/sub-model.ts';
 const side = new Uint8Array(await Bun.stdin.arrayBuffer());
-const [w, h] = process.argv.slice(-2).map(Number), sub = subRenderer(side, w, h);
+const [w, h] = process.argv.slice(-2).map(Number), sub = subRenderer(buildSub(side, w, h));
 await Bun.write(Bun.stdout, new Uint8Array(sub.draw(-68, 0, 0, 0).buffer));
 '''
 raw = subprocess.run(['bun', '-e', draw, *map(str, size)], input=side.tobytes(), stdout=subprocess.PIPE, check=True).stdout

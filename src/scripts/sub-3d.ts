@@ -2,6 +2,7 @@
 // spins when dragged. The drawing in the page stays as the still version.
 import side from '../assets/sub-side.webp?url';
 import { subRenderer } from './sub-draw.ts';
+import type { buildSub } from './sub-model.ts';
 import { clamp } from './util.ts';
 const ease = (v: number) => { v = clamp(v); return v * v * (3 - 2 * v); };
 const near = (d: number) => ((d + 180) % 360 + 360) % 360 - 180;
@@ -11,7 +12,15 @@ export async function solidSub(sub: HTMLElement) {
   const art = new Image(); art.src = side; await art.decode();
   const { width, height } = art, read = Object.assign(document.createElement('canvas'), { width, height }).getContext('2d')!;
   read.drawImage(art, 0, 0);
-  const body = subRenderer(read.getImageData(0, 0, width, height).data, width, height);
+  // Building the hull scans half a million cells. Keep it off the scrolling thread.
+  const worker = new Worker(new URL('./sub-worker.ts', import.meta.url), { type: 'module' });
+  const model = await new Promise<ReturnType<typeof buildSub>>((resolve, reject) => {
+    worker.onmessage = e => resolve(e.data);
+    worker.onerror = worker.onmessageerror = reject;
+    const pixels = read.getImageData(0, 0, width, height);
+    worker.postMessage(pixels, [pixels.data.buffer]);
+  }).finally(() => worker.terminate());
+  const body = subRenderer(model);
   const cv = Object.assign(document.createElement('canvas'), { width: body.size, height: body.size, className: 'solid' });
   const g = cv.getContext('2d')!, img = g.createImageData(body.size, body.size), out = new Uint32Array(img.data.buffer);
 
@@ -39,7 +48,12 @@ export async function solidSub(sub: HTMLElement) {
     const q = [Math.round(turn / 4) * 4, Math.round(pitch / 4) * 4, Math.round(roll / 4) * 4, Math.round(spin / 10) * 10 % 90] as const;
     const key = q.join();
     wait -= dt;
-    if (key !== drawn && wait <= 0) { drawn = key; wait = .045; cv.dataset.turn = String(q[0]); out.set(body.draw(...q)); g.putImageData(img, 0, 0); }
+    if (key !== drawn && wait <= 0) {
+      drawn = key; wait = .045;
+      const headingStep = String(q[0]);
+      if (cv.dataset.turn !== headingStep) cv.dataset.turn = headingStep;
+      out.set(body.draw(...q)); g.putImageData(img, 0, 0);
+    }
     return -Math.sin(turn * Math.PI / 180); // 1 faces right, -1 faces left
   };
   pose(0, 0, 0, 0, 0);

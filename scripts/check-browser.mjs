@@ -498,6 +498,18 @@ async function checkPage(browser, width, height, sky, mode = '') {
       await page.waitForTimeout(1100);
       assert.equal(await page.locator('.sonar-lit').count(), 0);
       assert.equal(await page.locator('.contact .button').evaluate(el => el.getAnimations().length), 0);
+      // A saved pause should not fetch or build the voxel model until Resume.
+      await page.locator('.hold').click();
+      const hullRequests = [];
+      page.on('request', req => {
+        if (/\/_astro\/sub-(3d|worker|side)[.-]/.test(req.url())) hullRequests.push(req.url());
+      });
+      await page.reload();
+      await page.locator('html.still').waitFor();
+      await page.evaluate(() => new Promise(resolve => (window.requestIdleCallback ?? setTimeout)(resolve)));
+      assert.deepEqual(hullRequests, []);
+      await page.locator('.hold').click();
+      await page.locator('.sub.is-solid').waitFor();
       return;
     }
     const pulse = page.locator('.berth img.sonar-lit');

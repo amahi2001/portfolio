@@ -8,7 +8,7 @@
 import { skyLight } from './sky.ts';
 import { sprite } from './wildlife.ts';
 import type { SolidSub } from './sub-3d.ts';
-import { $, $$, clamp } from './util.ts';
+import { $, $$, clamp, hex } from './util.ts';
 
 /** Where the reader is. dive.ts keeps it current. */
 export interface View {
@@ -20,7 +20,6 @@ export interface View {
   launch(y: number): number; dock(y: number): number; root(y: number): number;
 }
 
-const hex = (h: number) => (255 << 24 | (h & 255) << 16 | h & 0xff00 | h >> 16) >>> 0;
 const C = {
   hi: hex(0xf4fffb), lit: hex(0xbff8e8), rim: hex(0x67c9c4), shade: hex(0x2c7f92),
   snow: [0x4f7f8c, 0x6f9ea5, 0x93bfbd].map(hex), silt: [0x8aa0b4, 0xb8c8d4, 0x6f8296].map(hex),
@@ -81,13 +80,19 @@ export function startWater(sub: HTMLElement, view: View) {
 
   // Which way the sub points: 1 is right, -1 is left. The solid sub updates it.
   let solid: SolidSub | undefined, facing = 1;
-  // The body is decoration on top of decoration, so it loads once the page is quiet.
-  (window.requestIdleCallback ?? setTimeout)(() => import('./sub-3d.ts').then(m => m.solidSub(sub)).then(s => { solid = s; }).catch(() => {}));
+  // A saved pause keeps the still image until the first time motion is enabled.
+  let loading = false;
+  function loadHull() {
+    if (!on || loading) return;
+    loading = true;
+    import('./sub-3d.ts').then(m => m.solidSub(sub)).then(s => { solid = s; }).catch(() => {});
+  }
 
   // ── Text the flakes pass behind ──
   // Left, top, right and bottom of every line, in effect pixels from the top of the page. The margin covers the
   // two-pixel arms of a plankton sparkle.
-  let lines: number[][] = [];
+  const lines: number[][] = [], visible: number[][] = [];
+  let textY = NaN;
   const around = (r: { x: number; y: number; w: number; h: number }) => [r.x - 5, r.y - 4, r.x + r.w + 4, r.y + r.h + 3];
   function measure() {
     // One effect pixel ≈ one scenery pixel: the backgrounds are 512×341 art pixels.
@@ -95,7 +100,8 @@ export function startWater(sub: HTMLElement, view: View) {
     S = clamp(Math.round(Math.max(innerWidth / 512, innerHeight / 341)), 2, 6);
     const w = Math.ceil(innerWidth / S), h = Math.ceil(innerHeight / S);
     if (w !== BW || h !== BH || S !== was) { BW = w; BH = h; col.size(w, h, S); light.size(w, h, S); }
-    lines = [];
+    lines.length = 0;
+    textY = NaN;
     const range = document.createRange();
     for (const walk of $$('.walk')) {
       const texts = document.createTreeWalker(walk, NodeFilter.SHOW_TEXT);
@@ -104,6 +110,24 @@ export function startWater(sub: HTMLElement, view: View) {
         for (const r of range.getClientRects()) lines.push(around({ x: r.left / S, y: (r.top + scrollY) / S, w: r.width / S, h: r.height / S }));
       }
     }
+  }
+
+  // Keep line boxes in document coordinates. Only the sticky fact panels move relative to the text.
+  function updateText(y: number) {
+    if (y === textY) return;
+    textY = y;
+    visible.length = 0;
+    for (const line of lines) if (line[3] > y && line[1] < y + BH) visible.push(line);
+    for (const el of facts) if (view.onScreen(el)) {
+      const b = box(el);
+      b.y += y;
+      if (b.w) visible.push(around(b));
+    }
+  }
+  function behind(x: number, y: number) {
+    y += textY;
+    for (const r of visible) if (x > r[0] && x < r[2] && y > r[1] && y < r[3]) return true;
+    return false;
   }
 
   // ── Effects on the page: they are cancelled when the reader moves on ──
@@ -329,8 +353,8 @@ export function startWater(sub: HTMLElement, view: View) {
     }
     pops = pops.filter(p => (p.k += dt / (p.r > 4 ? .6 : .22)) < 1);
     rings = rings.filter(r => { r.r += dt * r.speed; r.k += dt / 1.5; return r.k < 1; });
-    for (const p of snow) { p.y += dt * (.004 + .004 * p.z); p.x += Math.sin(t * .3 + p.seed) * .00004; }
-    for (const p of plankton) { p.y -= dt * .002; p.x += Math.sin(t * .2 + p.seed) * .00005; }
+    for (const p of snow) { p.y += dt * (.004 + .004 * p.z); p.x += Math.sin(t * .3 + p.seed) * .0024 * dt; }
+    for (const p of plankton) { p.y -= dt * .002; p.x += Math.sin(t * .2 + p.seed) * .003 * dt; }
     // Launch: the first time the hull drops through the harbor surface, it splashes.
     const under = s.y + s.h * .3 > wl;
     if (wasUnder === false && under && vel > 0) splash(s.x + s.w * .5, wl, s.w);
@@ -342,6 +366,7 @@ export function startWater(sub: HTMLElement, view: View) {
       return (p.life -= dt / p.max) > 0;
     });
     flash = Math.max(0, flash - dt * 4);
+    return s;
   }
 
   // Slanted shafts: a 1-D intensity along the slant, in three flat bands, dithered only where one band meets the next.
@@ -465,16 +490,14 @@ export function startWater(sub: HTMLElement, view: View) {
     }
   }
 
-  function draw() {
+  function draw(s: ReturnType<typeof box>) {
     col.clear(); light.clear();
-    const { depth } = view, d = depth / view.max, y0 = scrollY / S, wl = waterline(), s = box(sub);
+    const { depth } = view, d = depth / view.max, y0 = scrollY / S, wl = waterline();
     const sun = clamp(1 - depth / 200) * skyLight();
     if (sun > 0) drawShafts(sun, wl + 1);
 
     // A flake over text reads as stray punctuation, so it passes behind.
-    const text = lines.filter(r => r[3] > y0 && r[1] < y0 + BH).map(([l, t, r, b]) => [l, t - y0, r, b - y0]);
-    for (const el of facts) if (view.onScreen(el)) text.push(around(box(el)));
-    const behind = (x: number, y: number) => text.some(r => x > r[0] && x < r[2] && y > r[1] && y < r[3]);
+    updateText(y0);
 
     // Marine snow sinks; nearer flakes drift faster with the scroll.
     for (const p of snow) {
@@ -588,7 +611,7 @@ export function startWater(sub: HTMLElement, view: View) {
         continue;
       }
       if (t < hit) continue;
-      el.classList.add('sonar-lit');
+      el.classList.toggle('sonar-lit', true);
       const b = box(el);
       light.glow(b.x + b.w / 2, b.y + b.h / 2, Math.max(b.w, b.h) * .6, C.rim, .3 * (1 - (t - hit) / .9));
     }
@@ -611,9 +634,17 @@ export function startWater(sub: HTMLElement, view: View) {
 
   const go = () => { if (!raf && on && !document.hidden) { t0 = performance.now(); raf = requestAnimationFrame(frame); } };
   function frame(now: number) {
-    step(Math.min(.05, (now - t0) / 1000)); t0 = now;
-    draw();
-    raf = on && !document.hidden ? requestAnimationFrame(frame) : 0;
+    raf = 0;
+    if (!on || document.hidden) return;
+    raf = requestAnimationFrame(frame);
+    // Ambient pixels can idle at 30 Hz. Render every frame during scrolling and reactions.
+    const elapsed = now - t0;
+    const idle = scrollY === lastY && Math.abs(vel) < .1 && !press && !target &&
+      !rings.length && !spray.length && !silt.length && !effects.size && t - hailed > 3.1;
+    if (idle && elapsed < 32) return;
+    t0 = now;
+    const hull = step(Math.min(.05, elapsed / 1000));
+    draw(hull);
   }
   document.addEventListener('visibilitychange', go);
 
@@ -629,7 +660,12 @@ export function startWater(sub: HTMLElement, view: View) {
       ], { duration: 1100, easing: EASE_OUT });
     },
     facing: () => facing,
-    run(moving: boolean) { on = moving; if (on) go(); else cancel(); },
+    run(moving: boolean) {
+      on = moving;
+      if (!on) return cancel();
+      if (!loading) (window.requestIdleCallback ?? setTimeout)(loadHull);
+      go();
+    },
     aim(el: HTMLElement | null) { target = on && el && !greeted.has(el) ? el : null; readyAt = t + .18; },
     land(landed: boolean) { docked = landed; target = null; if (!landed) cancel(); else if (on) dock(); },
     pop(el: HTMLElement) { if (on) el.animate([{ scale: '1' }, { scale: '1.7' }, { scale: '1' }], { duration: 260, easing: EASE_OUT }); },

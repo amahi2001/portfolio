@@ -1,6 +1,6 @@
 // Draws the solid sub at any heading, on the same chunky grid as the harbor:
 // rendered at twice the size, averaged down, then held to a few flat colours.
-import { buildSub } from './sub-model.ts';
+import type { buildSub } from './sub-model.ts';
 import { createStage, drawVolume, mul3, mulVec3, rotZXY } from './voxel.ts';
 const RAD = Math.PI / 180;
 
@@ -24,8 +24,8 @@ function flat(r: number, g: number, b: number) {
 }
 
 /** The side view is twice as wide as the sub is drawn. */
-export function subRenderer(side: ArrayLike<number>, W: number, H: number) {
-  const { hull, prop, centre: c, shaft: s } = buildSub(side, W, H), size = Math.ceil(W / 2 * 1.22 / 2) * 2, big = size * 2;
+export function subRenderer({ hull, prop, centre: c, shaft: s }: ReturnType<typeof buildSub>) {
+  const size = Math.ceil(hull.size[1] / 2 * 1.22 / 2) * 2, big = size * 2;
   const still = createStage(big), stage = createStage(big), out = new Uint32Array(size * size);
   let M = rotZXY(0, 0, 0), posed = '';
   /** Degrees. Turn -90 faces right, 0 faces you, 90 faces left. */
@@ -44,7 +44,10 @@ export function subRenderer(side: ArrayLike<number>, W: number, H: number) {
     for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
       const i = y * size * 4 + x * 2;
       let r = 0, g = 0, b = 0, n = 0;
-      for (const at of [i, i + 1, i + big, i + big + 1]) { const p = stage.color[at]; if (p) { n++; r += p & 255; g += p >> 8 & 255; b += p >> 16 & 255; } }
+      for (let j = 0; j < 4; j++) {
+        const p = stage.color[i + (j & 1) + (j >> 1) * big];
+        if (p) { n++; r += p & 255; g += p >> 8 & 255; b += p >> 16 & 255; }
+      }
       // Half covered is enough to count, which keeps the skids and the pipe.
       out[y * size + x] = n > 1 ? flat(Math.round(r / n), Math.round(g / n), Math.round(b / n)) : 0;
     }
