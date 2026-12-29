@@ -10,9 +10,9 @@ brings them back to 1x and splits out the parts the page animates:
   surface-night-twinkle.webp; half the lit windows go to three
   surface-night-lit-*.webp layers; the tower gets a red beacon; the moon moves
   down so it clears the name.
-- every sky: the Statue of Liberty and the Staten Island ferry (art/ferry.png,
-  recoloured for the light), as sprites on canvases the size of the art so they
-  share its grid.
+- every sky: the Statue of Liberty, on a canvas the size of the art so it shares
+  its grid, and the Staten Island ferry (art/ferry.png, recoloured for the
+  light), cropped to the boat.
 
 Seeded, so a rerun gives the same picture.
 """
@@ -57,6 +57,8 @@ PPPPPPPPPPP
 """.split())
 # art/ferry.png, drawn by Codex in daylight. It rests right of the statue; the page sails it from there.
 FERRY = (172, Image.open('art/ferry.png').convert('RGBA'))
+# The strip of the harbor with lit windows in it. `.lit` in global.css places it by the same rows.
+LIT = (0, 84, W, 161)
 # Per sky: statue, pedestal, torch.
 HARBOR = {
     'dusk': ('#6f4682', '#7d4f88', '#ffd98a'),
@@ -93,7 +95,8 @@ for name, (body, base, torch) in HARBOR.items():
             *c, a = boat.getpixel((x, y))
             if a:
                 im.putpixel((x0 + x, HORIZON + 4 - boat.height + y), paint[tuple(c)] + (255,))
-    save(im, f'ferry-{name}')
+    # Only the boat: a full 512 × 341 layer would take 680 KB of memory once decoded.
+    save(im.crop((x0, HORIZON + 4 - boat.height, x0 + boat.width, HORIZON + 4)), f'ferry-{name}')
 
 for name in ('dawn', 'day', 'night'):
     big = Image.open(f'art/harbor-{name}.png').convert('RGB')
@@ -133,7 +136,7 @@ for name in ('dawn', 'day', 'night'):
             twinkle.putpixel((STATUE[0] + dx, HORIZON - len(STATUE[1]) - 1 + dy), h('#ffe9a8') + (255,))
         save(twinkle, 'surface-night-twinkle')
         for k, layer in wins.items():
-            save(layer, f'surface-night-lit-{k}')
+            save(layer.crop(LIT), f'surface-night-lit-{k}')
         # Aircraft beacon on the tallest spire: the highest dark pixel above the city.
         sky = px[300, 60]
         by, bx = min((y, x) for x in range(350, 390) for y in range(60, HORIZON) if lum(px[x, y]) < lum(px[x - 6, y]) - 8 and lum(px[x, y]) < 45)
@@ -141,7 +144,7 @@ for name in ('dawn', 'day', 'night'):
         beacon.putpixel((bx, by - 1), h('#ff4d5e') + (255,))
         for dx, dy in ((1, 0), (-1, 0), (0, -1)):
             beacon.putpixel((bx + dx, by - 1 + dy), h('#ff4d5e') + (90,))
-        save(beacon, 'surface-night-lit-beacon')
+        save(beacon.crop(LIT), 'surface-night-lit-beacon')
         print('moon', len(moon), 'beacon', (bx, by))
     save(im, f'surface-{name}')
     print(name)

@@ -20,7 +20,7 @@ interface Rig { limbs: Limb[]; solid?: [x: number, y: number][]; pose(t: number,
 // A quick stroke and a long glide, from 0 to 1 and back.
 const stroke = (phase: number) => (.5 + .5 * sin(phase + .6 * sin(phase))) ** 1.5;
 
-export const RIGS = {
+const RIGS = {
   // The front flippers row together and the hind one steers. A ping makes the head duck into the shell.
   turtle: {
     limbs: [[52, 47, 82, 80, 14], [41, 26, 60, 2, 12], [126, 46, 158, 62, 10], [42, 38, 2, 30, 14]],
@@ -60,7 +60,7 @@ export const RIGS = {
   },
 } satisfies Record<string, Rig>;
 
-export interface Puppet {
+interface Puppet {
   /** Prepares the animal a little at a time, then draws it. False until there is something to show. */
   paint(t: number, age: number): boolean;
   /** Where a limb's tip is, in art pixels from where it was painted. */

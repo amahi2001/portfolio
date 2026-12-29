@@ -1,1 +1,6 @@
-{ "extends": "astro/tsconfigs/strict", "include": [".astro/types.d.ts", "**/*"], "exclude": ["out"] }
+{
+  "extends": "astro/tsconfigs/strict",
+  "compilerOptions": { "noUnusedLocals": true, "noUnusedParameters": true, "noImplicitReturns": true, "noFallthroughCasesInSwitch": true, "exactOptionalPropertyTypes": true },
+  "include": [".astro/types.d.ts", "**/*"],
+  "exclude": ["out"]
+}

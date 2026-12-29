@@ -6,7 +6,7 @@ const INK: Record<string, string> = {
   g: '#1f7a55', G: '#8fae3c', c: '#efe2a0', b: '#2c55a8', B: '#5f8fdc', w: '#dbe8f4', r: '#bd3555', s: '#75cedb',
   p: '#6b2478', P: '#a03ab0', y: '#f8d860', o: '#8a3350', O: '#c25a5c', k: '#081932', R: '#ff724e', h: '#df853b', e: '#57f2fb',
 };
-const ICONS: Record<string, string> = {
+const ICONS = {
   Turtle: '............|....ggggg...|..ggGGgGGg..|cc.gGGgGGgg.|ckcggggggggc|.cccccccccc.|..cg....cg..|.cg......cg.|............',
   Whale: '.........b.b|.........bbb|...bbbb...b.|..bbBBBbb.b.|.bbbbBBBbbb.|bkbbbbbbbb..|wwwwwbbbb...|.wwwbb......|....bb......',
   Oarfish: '........r.r.|........rrr.|.........sss|.rrr....ssks|rsssr...ssss|ss.ssr.rss..|s...ssrss...|.....sss....|............',
@@ -15,7 +15,7 @@ const ICONS: Record<string, string> = {
   Crab: '............|RR.......RR.|R..hhhhh..R.|RR.hkkkh.RR.|.RRkekekRR..|..RhkkkhR...|.RRRRRRRRR..|R.R.R.R.R.R.|............',
 };
 
-function icon(name: string) {
+function icon(name: Animal) {
   const canvas = Object.assign(document.createElement('canvas'), { width: 12, height: 9 }), g = canvas.getContext('2d')!;
   ICONS[name].split('|').forEach((row, y) => [...row].forEach((c, x) => {
     if (c !== '.') { g.fillStyle = INK[c]; g.fillRect(x, y, 1, 1); }
@@ -23,8 +23,11 @@ function icon(name: string) {
   return canvas;
 }
 
-export function contactLog(names: string[]) {
-  const row = $('.contact-log'), line = document.createElement('p'), met = new Set<string>();
+/** Everything the sonar can meet. */
+export type Animal = keyof typeof ICONS;
+
+export function contactLog(names: Animal[]) {
+  const row = $('.contact-log'), line = document.createElement('p'), met = new Set<Animal>();
   const slots = [$('.slots'), row].flatMap((home, named) => names.map(name => {
     const slot = document.createElement('i'), label = document.createElement('span');
     label.textContent = named ? '???' : '?';
@@ -43,7 +46,7 @@ export function contactLog(names: string[]) {
     says.textContent = `${met.size} of ${names.length} met. ` + (all ? 'The crab is impressed.' : 'Someone is still hiding.');
   };
   count();
-  return (name: string) => {
+  return (name: Animal) => {
     met.add(name);
     for (const s of slots) if (s.name === name) {
       s.slot.classList.add('met');

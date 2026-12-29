@@ -2,7 +2,8 @@
 import type { CollectionEntry } from 'astro:content';
 import Text from './Text.astro';
 // The search deployments share a panel, demos are a short list, and each agent is a row led by its figure.
-const { entry } = Astro.props as { entry: CollectionEntry<'work'> };
+interface Props { entry: CollectionEntry<'work'> }
+const { entry } = Astro.props;
 const { group, catch: c, title, line, link, ledger, demos } = entry.data;
 ---
 {group && <h3 class="group">{group}</h3>}

@@ -105,4 +105,3 @@ export function minnow() {
   }
   return fish;
 }
-export type Minnow = ReturnType<typeof minnow>;

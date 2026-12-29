@@ -490,7 +490,7 @@ mark { background:none; color:var(--amber); }
 /* Half the night's stars and their reflections on the water sit on their own layer. */
 [data-sky="night"] .surface .landscape::before { content:""; z-index:1; background-image:url("../assets/surface-night-twinkle.webp"); }
 /* Keep the double-ended ferry between the left edge and the submarine.
-   Crop its 60 × 21 art pixels out of the 512 × 341 harbor layer. */
+   The art is 60 × 21 pixels. */
 .statue,.lit { z-index:1; }
 .statue { background-image:var(--statue); }
 .ferry { --unit:2px; position:absolute; left:3vw; top:calc(47svh + var(--unit) * 4.73);
@@ -499,14 +499,14 @@ mark { background:none; color:var(--amber); }
 @media (width >= 64rem) and (height >= 40rem) { .ferry { --unit:3px; } }
 @media (width >= 96rem) and (height >= 64rem) { .ferry { --unit:4px; } }
 .ferry span { position:absolute; inset:auto 0 0; height:calc(var(--unit) * 21); image-rendering:pixelated;
-  background:var(--ferry) calc(var(--unit) * -172) calc(var(--unit) * -144) / calc(var(--unit) * 512) auto no-repeat; }
+  background:var(--ferry) 0 0 / 100% 100% no-repeat; }
 .ferry:disabled { cursor:inherit; }
 .ferry:enabled:is(:hover,:focus-visible,:active) span { filter:brightness(1.35) drop-shadow(0 0 6px #ffd08b80); }
 /* City lights: three sets of windows and a red beacon on the tallest spire. */
-/* Each set is a layer of its own, so it covers only the strip of the art with windows in it: rows 84 to 160 of 341.
+/* Each set is a layer of its own, holding only the strip of the art with windows in it: rows 84 to 160 of 341.
    The strip starts on a whole pixel, or its windows would land a hair off the ones in the harbor. */
 .lit { display:none; --px:calc(var(--art-w) / 512); --art-top:calc((100svh - 341 * var(--px)) * .47); --strip:round(down,var(--art-top) + 84 * var(--px),1px);
-  inset:var(--strip) 0 auto; height:calc(77 * var(--px)); background-position:calc(var(--focal-x) * 100%) calc(var(--art-top) - var(--strip)); }
+  inset:var(--strip) 0 auto; height:calc(77 * var(--px)); background-position:calc(var(--focal-x) * 100%) calc(var(--art-top) + 84 * var(--px) - var(--strip)); }
 @supports not (width:round(up,1px,1px)) { .lit { --strip:0px; height:100%; } }
 [data-sky="night"] .lit { display:block; }
 [data-sky="night"] .lit.a { background-image:url("../assets/surface-night-lit-a.webp"); }
@@ -647,8 +647,8 @@ mark { background:none; color:var(--amber); }
   /* A round trip still takes 572 seconds. Keep the button still while aiming. */
   .ferry { animation:crossing 286s steps(286) var(--ferry-at,0s) infinite alternate; }
   .ferry:is(:hover,:focus-visible) { animation-play-state:paused; }
-  /* Two soft bands of shade cross the stars in steps, so each one dims and returns on its own beat. */
-  [data-sky="night"] .surface .landscape::before { animation:twinkle 28s steps(56) infinite;
+  /* Two soft bands of shade cross the stars in steps, so each one dims and returns on its own beat. water.ts counts the steps. */
+  [data-sky="night"] .surface .landscape::before { --step:calc(var(--twinkle,0) / 56); mask-position:calc(var(--step) * 41rem) 0,calc(var(--step) * -29rem) calc(var(--step) * 13rem);
     mask-image:repeating-linear-gradient(100deg,#000 0 2rem,#0002 4rem,#000 6rem), repeating-linear-gradient(-65deg,#000 0 3rem,#0003 5.5rem,#000 8rem); mask-composite:intersect; }
   .lit.a { animation:lit 13s -3s infinite; }
   .lit.b { animation:lit 19s -11s infinite; }
@@ -674,7 +674,6 @@ mark { background:none; color:var(--amber); }
 @keyframes bob-creature { 50% { translate:0 calc(var(--size) / -64); } }
 @keyframes sweep { from { background-position:100% 0; } to { background-position:0 0; } }
 @keyframes crossing { from { translate:0 0; } to { translate:calc(59vw - 100%) 0; } }
-@keyframes twinkle { to { mask-position:41rem 0, -29rem 13rem; } }
 @keyframes lit { 0%,38% { opacity:1; } 38.01%,57% { opacity:0; } 57.01%,88% { opacity:1; } 88.01%,100% { opacity:0; } }
 @keyframes beacon { 0%,40% { opacity:1; } 40.01%,100% { opacity:0; } }
 
@@ -685,7 +684,7 @@ mark { background:none; color:var(--amber); }
 /* Only the flicker rests with the letters: a paused power-on would leave the name dim. */
 h1.away { animation-play-state:running, paused; }
 .away .ch { animation-play-state:paused; }
-.still :is(.sub,.ch,.ferry,.lit),.still .surface .landscape::before { animation-play-state:paused; }
+.still :is(.sub,.ch,.ferry,.lit) { animation-play-state:paused; }
 /* The last of a creature's animations is its bob. The others follow the scroll. */
 .still:not(.no-sdt) .creature { animation-play-state:running, paused; }
 @media (width <= 47rem) { .still:not(.no-sdt) .creature { animation-play-state:running, running, paused; } }

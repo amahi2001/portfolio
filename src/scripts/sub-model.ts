@@ -11,7 +11,7 @@ export function buildSub(side: ArrayLike<number>, N: number, H: number) {
   const solid = (x: number, r: number) => x >= 0 && r >= 0 && x < N && r < H && side[at(x, r) + 3] > 0;
   const col = (x: number, r: number): C => [side[at(x, r)], side[at(x, r) + 1], side[at(x, r) + 2]];
   const lum = (c: C) => .3 * c[0] + .59 * c[1] + .11 * c[2];
-  // The drawing's ink outline is flat, so take the paint from just inside it. The renderer inks a fresh one.
+  // The drawing's ink outline is flat, so take the paint from just inside it.
   const paint = (x: number, r: number): C => {
     const span = 8 * k + 3;
     for (let s = 0; s <= 5 * k + 2; s++) {

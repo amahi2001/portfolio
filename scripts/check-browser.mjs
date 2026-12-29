@@ -793,9 +793,27 @@ async function checkPage(browser, width, height, sky, mode = '') {
     assert.deepEqual(await page.evaluate(() => window.impacts), ['berth', 'crab']);
     const before = await checkLanding(page);
     if (mode === 'depart') {
-      await scrollFromEnd(page, 500);
-      // Wait through the delayed sonar.
+      // Let the first landing play out, then touch down and lift off again before its ping is due.
       await page.waitForTimeout(1100);
+      await scrollFromEnd(page, 60);
+      const answered = await page.evaluate(async () => {
+        const root = document.documentElement, berth = document.querySelector('.berth');
+        const away = async offset => {
+          scrollTo({ top: root.scrollHeight - innerHeight - offset, behavior: 'instant' });
+          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        };
+        await away(0);
+        if (!document.querySelector('.sub.landed')) return 'no landing';
+        await away(60);
+        // Animals in view may still get a ping of their own. Only the docking ping lights the berth.
+        let lit = false;
+        const watch = new MutationObserver(() => { lit ||= !!berth.parentElement.querySelector('.berth.sonar-lit, .berth .sonar-lit'); });
+        watch.observe(berth, { subtree: true, attributes: true, childList: true });
+        await new Promise(resolve => setTimeout(resolve, 1100));
+        watch.disconnect();
+        return lit;
+      });
+      assert.equal(answered, false, 'The docking ping fired after the sub had left');
       assert.equal(await page.locator('.berth .sonar-lit').count(), 0);
       assert.equal(await page.locator('.contact .button').evaluate(el => el.getAnimations().length), 0);
       // A saved pause should not fetch or build the voxel model until Resume.

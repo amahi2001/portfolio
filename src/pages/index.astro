@@ -27,7 +27,7 @@ const pitch = p.pitch.split(new RegExp(`(${Object.keys(logos).join('|')})`)).map
     <a class="brand" translate="no" href="#surface" aria-label="amahi.dev, back to the surface"><img src="/assets/mark.svg" alt="" width="28" height="28" />amahi.dev</a>
     <div class="instruments" aria-hidden="true">
       <span class="panel sounder"><small>Depth</small> <b></b></span>
-      <span class="pips"><i data-zone="0"></i><i data-zone="1"></i><i data-zone="2"></i><i data-zone="3"></i><em class="zone-name">Harbor</em></span>
+      <span class="pips"><i></i><i></i><i></i><i></i><em class="zone-name">Harbor</em></span>
       <span class="slots"></span>
     </div>
     <nav aria-label="Main">
@@ -87,7 +87,7 @@ const pitch = p.pitch.split(new RegExp(`(${Object.keys(logos).join('|')})`)).map
         <h2 id="career-title" class="chroma">The dive log<span class="dot">.</span></h2>
         <p class="chapter-intro">{p.careerIntro}</p>
         <div class="timeline">
-          {career.map(({ data: j }) => <article><p class="mono kind">{j.dates}</p><h3 translate="no"><img class="logo" src={j.logo.src} alt="" width="40" height="40" loading="lazy" />{j.org}</h3><p class="role">{j.role}</p>{j.body && <p>{j.body}</p>}</article>)}
+          {career.map(({ data: j }) => <article><p class="kind">{j.dates}</p><h3 translate="no"><img class="logo" src={j.logo.src} alt="" width="40" height="40" loading="lazy" />{j.org}</h3><p class="role">{j.role}</p>{j.body && <p>{j.body}</p>}</article>)}
           <p class="education"><strong>{p.education[0]}</strong><br />{p.education[1]}</p>
         </div>
       </div>
