@@ -116,7 +116,7 @@ const pitch = p.pitch.split(new RegExp(`(${Object.keys(logos).join('|')})`)).map
         </footer>
       </div>
       <Fragment slot="after">
-        <div class="berth" aria-hidden="true"><img src={berth.src} alt="" width={berth.width} height={berth.height} loading="lazy" /><canvas class="crab" width="56" height="40" hidden></canvas></div>
+        <div class="berth" aria-hidden="true"><img src={berth.src} alt="" width={berth.width} height={berth.height} loading="lazy" data-animal="Crab" /><canvas class="crab" width="56" height="40" hidden></canvas></div>
         <div class="docking-range" aria-hidden="true"></div>
       </Fragment>
     </Zone>

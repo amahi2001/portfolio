@@ -239,7 +239,7 @@ export function startWater(sub: HTMLElement, view: View) {
       const distance = el === angler ? away(lure(b)) : away(center(b)) - Math.min(b.w, b.h) * .3;
       const after = delay(distance);
       hitAt.set(el, t + after);
-      replies.push({ name: el.dataset.animal ?? 'Crab', after });
+      replies.push({ name: el.dataset.animal!, after });
     }
     // Automatic pings leave the reading column alone.
     if (only) return;
@@ -264,7 +264,7 @@ export function startWater(sub: HTMLElement, view: View) {
       locks.push({ range, at: t + after });
     }
   }
-  $('.ping').addEventListener('click', () => ping());
+  for (const el of [$('.ping'), crab]) el.addEventListener('click', () => ping());
   addEventListener('keydown', e => { if (!e.repeat && /^p$/i.test(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey && !(e.target as HTMLElement).closest?.('input,textarea')) ping(); });
   // One gesture, even before the solid hull loads. A spin or a pan can never end in a ping.
   let press: PointerEvent | undefined, dragged = false;
@@ -659,7 +659,7 @@ export function startWater(sub: HTMLElement, view: View) {
       if (t < hit) continue;
       if (!greeted.has(el)) {
         greeted.add(el);
-        if (el !== berth) view.meet(el);
+        view.meet(el);
       }
       el.classList.toggle('sonar-lit', true);
       const b = box(el);

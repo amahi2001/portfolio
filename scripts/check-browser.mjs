@@ -312,8 +312,8 @@ async function checkLog(page, met) {
   }));
   assert.deepEqual(log.names, met);
   assert.equal(log.slots, met.length);
-  assert(log.hidden.length === 5 - met.length && log.hidden.every(name => name === '???'), 'The log gives away a name');
-  assert.equal(log.says, `${met.length} of 5 met. ` + (met.length === 5 ? 'The crab is impressed.' : 'Someone is still hiding.'));
+  assert(log.hidden.length === 6 - met.length && log.hidden.every(name => name === '???'), 'The log gives away a name');
+  assert.equal(log.says, `${met.length} of 6 met. ` + (met.length === 6 ? 'The crab is impressed.' : 'Someone is still hiding.'));
 }
 
 // A ping by hand frames the results on screen and sounds. The sub's own pings do neither.
@@ -354,7 +354,7 @@ async function checkProof(page) {
 // The console is fullest on laptops, so nothing in it may push into the page margin.
 async function checkConsole(page) {
   const { width, height } = page.viewportSize();
-  for (const w of [1152, 1280, 1366, 1440, 1536, width]) {
+  for (const w of [1152, 1280, 1366, 1409, 1440, 1473, 1536, width]) {
     await page.setViewportSize({ width: w, height });
     const spill = await page.evaluate(() => {
       const helm = document.querySelector('.helm'), rect = s => helm.querySelector(s).getBoundingClientRect();
@@ -412,7 +412,8 @@ async function checkAscent(page) {
   assert.deepEqual(await met(), ['Turtle', 'Whale'], 'Climbing from Career');
   await fresh('#contact');
   await climb('#work');
-  assert.deepEqual(await met(), ['Turtle', 'Whale', 'Oarfish', 'Angler', 'Octopus'], 'Climbing from the dock');
+  // The jump can end at the dock, where the crab may answer first.
+  assert.deepEqual((await met()).filter(name => name !== 'Crab'), ['Turtle', 'Whale', 'Oarfish', 'Angler', 'Octopus'], 'Climbing from the dock');
 }
 
 // The sound device must not stay awake after the last reply.
@@ -669,6 +670,18 @@ async function checkPage(browser, width, height, sky, mode = '') {
     await checkLanding(page, before);
     await pulse.waitFor({ state: 'detached' });
     await checkLanding(page, before);
+    // The crab joins the log where a reader at the dock can see it, and answers a tap of its own.
+    assert(await page.locator('.contact-log .met').last().evaluate(el => {
+      const box = el.getBoundingClientRect();
+      return el.textContent === 'Crab' && box.top >= document.querySelector('.helm').offsetHeight && box.bottom <= innerHeight;
+    }), 'The crab is missing from the log on screen');
+    // The sub greets animals in view about now, and a tap within 300 ms of any ping is ignored.
+    await page.waitForTimeout(800);
+    await forgetLights(page);
+    const crab = await page.locator('.crab').boundingBox();
+    await page.mouse.click(crab.x + crab.width / 2, crab.y + crab.height / 2);
+    await litUp(page, '.berth img');
+    await pulse.waitFor({ state: 'detached' });
     await page.locator('.hold').click();
     assert.equal(await page.locator('.hold .word').textContent(), 'Resume');
     assert(await page.locator('.ping').isDisabled());
