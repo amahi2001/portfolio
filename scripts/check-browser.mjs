@@ -92,7 +92,7 @@ async function withStyle(page, css, fn) {
 // Compares the opening text with the scenery behind it. Text shadows do not count.
 async function checkContrast(page) {
   const texts = await page.evaluate(async () => {
-    await Promise.all(document.getAnimations().filter(a => a instanceof CSSTransition).map(a => a.finished));
+    await Promise.allSettled(document.getAnimations().filter(a => a instanceof CSSTransition).map(a => a.finished));
     return [['.origin', 4.5], ['.lead', 3], ['.lead mark', 3], ['.pitch', 4.5]].map(([name, min]) => {
       const el = document.querySelector(name), range = document.createRange();
       range.selectNodeContents(el);

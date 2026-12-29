@@ -18,7 +18,7 @@ export function minnow() {
   document.body.append(canvas);
   const ctx = canvas.getContext('2d')!, pen = new Pen(ctx.createImageData(SIZE, SIZE));
   const spine = Array.from({ length: JOINTS }, () => ({ x: 0, y: 0 }));
-  let vx = 0, vy = 0, heading = 0, beat = 0, gap = GAP, scale = 0, fade = 1, leap = 0, scare = 0, sx = 0, sy = 0;
+  let vx = 0, vy = 0, heading = 0, beat = 0, gap = GAP, scale = 0, leap = 0, scare = 0, sx = 0, sy = 0;
 
   const fish = {
     x: 0, y: 0, out: false, lit: false,
@@ -26,7 +26,7 @@ export function minnow() {
     enter(x: number, y: number, width: number, size: number) {
       const left = x < width / 2;
       fish.x = left ? -20 : width + 20; fish.y = y; fish.out = true;
-      vx = vy = leap = scare = 0; heading = left ? 0 : Math.PI; fade = 1; gap = GAP * size;
+      vx = vy = leap = scare = 0; heading = left ? 0 : Math.PI; gap = GAP * size;
       for (const [i, p] of spine.entries()) { p.x = fish.x + (left ? -1 : 1) * i * gap; p.y = y; }
       canvas.hidden = false;
     },
@@ -70,8 +70,7 @@ export function minnow() {
       if (scale !== S) { scale = S; canvas.style.width = canvas.style.height = SIZE * S + 'px'; }
       canvas.style.transform = `translate(${((fish.x - SIZE / 2) * S).toFixed(1)}px,${((fish.y - SIZE / 2) * S).toFixed(1)}px)`;
       // Words stay readable: over text it is only a shape in the water.
-      const next = fade + ((dim ? .3 : 1) - fade) * Math.min(1, dt * 9);
-      if (Math.abs(next - fade) > .002) canvas.style.opacity = (fade = next).toFixed(2);
+      canvas.classList.toggle('faded', dim);
       // A leap clears the surface by about its own length, however fast the chase was.
       if (!air && fish.y < sea) vy = Math.max(vy, -190);
       return fish.y < sea !== air ? Math.abs(fish.y - sea - was) / dt : 0;
