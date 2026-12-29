@@ -1,4 +1,5 @@
-// A minnow that swims after the cursor and never quite reaches it.
+// A minnow that swims after the cursor and never quite reaches it. Touch screens have no cursor, so there it keeps the
+// sub company. water.ts decides where it is headed.
 // The head is on a loose spring. The body is a chain that follows wherever the head has been, with a wave running down
 // to the tail, so it bends through every turn. It has its own small canvas, which lets it move on every frame while the
 // large effects canvas idles.
@@ -17,16 +18,16 @@ export function minnow() {
   document.body.append(canvas);
   const ctx = canvas.getContext('2d')!, pen = new Pen(ctx.createImageData(SIZE, SIZE));
   const spine = Array.from({ length: JOINTS }, () => ({ x: 0, y: 0 }));
-  let vx = 0, vy = 0, heading = 0, beat = 0, clock = 0, scale = 0, fade = 1, leap = 0, scare = 0, sx = 0, sy = 0;
+  let vx = 0, vy = 0, heading = 0, beat = 0, gap = GAP, scale = 0, fade = 1, leap = 0, scare = 0, sx = 0, sy = 0;
 
   const fish = {
     x: 0, y: 0, out: false, lit: false,
-    /** Swims in from the side of the screen nearest to the cursor. */
-    enter(x: number, y: number, width: number) {
+    /** Swims in from the side of the screen nearest to `x`. `size` 1 is about 15 pixels long. */
+    enter(x: number, y: number, width: number, size: number) {
       const left = x < width / 2;
       fish.x = left ? -20 : width + 20; fish.y = y; fish.out = true;
-      vx = vy = leap = scare = 0; heading = left ? 0 : Math.PI; fade = 1;
-      for (const [i, p] of spine.entries()) { p.x = fish.x + (left ? -1 : 1) * i * GAP; p.y = y; }
+      vx = vy = leap = scare = 0; heading = left ? 0 : Math.PI; fade = 1; gap = GAP * size;
+      for (const [i, p] of spine.entries()) { p.x = fish.x + (left ? -1 : 1) * i * gap; p.y = y; }
       canvas.hidden = false;
     },
     hide() { fish.out = false; canvas.hidden = true; },
@@ -40,12 +41,12 @@ export function minnow() {
     },
     /** Positions are effect pixels on screen. `sea` is the waterline. Returns the speed through the surface when it crosses. */
     swim(dt: number, S: number, to: { x: number; y: number }, sea: number, dim: boolean) {
-      clock += dt; scare = Math.max(0, scare - dt); leap = Math.max(0, leap - dt);
+      scare = Math.max(0, scare - dt); leap = Math.max(0, leap - dt);
       const air = fish.y < sea, was = fish.y - sea;
       if (air) { vy += 330 * dt; leap = 0; }
       else {
-        // It circles a resting cursor, and strays while it is startled.
-        const x = to.x + Math.cos(clock * 1.5) * 15 + sx * 60 * scare, y = to.y + 5 + Math.sin(clock * 3) * 5 + sy * 60 * scare;
+        // It strays while it is startled.
+        const x = to.x + sx * 60 * scare, y = to.y + sy * 60 * scare;
         vx += ((x - fish.x) * 46 - vx * 9.4) * dt;
         vy += (((leap ? sea - 46 : Math.max(sea + 9, y)) - fish.y) * 46 - vy * 9.4) * dt;
       }
@@ -62,7 +63,7 @@ export function minnow() {
       for (let i = 1; i < JOINTS; i++) {
         const a = spine[i - 1], b = spine[i];
         bend += clamp(near(Math.atan2(b.y - a.y, b.x - a.x) - bend), -.45, .45);
-        b.x = a.x + Math.cos(bend) * GAP; b.y = a.y + Math.sin(bend) * GAP;
+        b.x = a.x + Math.cos(bend) * gap; b.y = a.y + Math.sin(bend) * gap;
       }
       paint(speed);
       ctx.putImageData(pen.image, 0, 0);
@@ -78,7 +79,7 @@ export function minnow() {
   };
 
   function paint(speed: number) {
-    const { pixels } = pen, [back, flank, belly, fin] = COATS[fish.lit ? 1 : 0], sway = 1.3 + Math.min(1.5, speed / 130);
+    const { pixels } = pen, [back, flank, belly, fin] = COATS[fish.lit ? 1 : 0], size = gap / GAP, sway = (1.3 + Math.min(1.5, speed / 130)) * size;
     // Its back stays up whichever way it faces.
     const up = Math.cos(heading) < 0 ? 1 : -1;
     const dot = (x: number, y: number, c: number) => { pixels[Math.floor(y + SIZE / 2) * SIZE + Math.floor(x + SIZE / 2)] = c; };
@@ -88,13 +89,13 @@ export function minnow() {
     // Tail first, so the head is on top in a tight turn.
     for (let s = steps; s >= 0; s--) {
       const u = s / steps, i = Math.min(JOINTS - 2, Math.floor(s / 4)), f = s / 4 - i, a = spine[i], b = spine[i + 1];
-      const tx = (a.x - b.x) / GAP, ty = (a.y - b.y) / GAP, wave = Math.sin(beat - u * 5.2) * sway * u ** 1.4;
+      const tx = (a.x - b.x) / gap, ty = (a.y - b.y) / gap, wave = Math.sin(beat - u * 5.2) * sway * u ** 1.4;
       const x = a.x + (b.x - a.x) * f - fish.x - ty * wave, y = a.y + (b.y - a.y) * f - fish.y + tx * wave;
-      const tail = u > .76, w = tail ? .7 + (u - .76) * 14 : .8 + 2.5 * Math.sin(Math.PI * Math.min(1, u / .8) ** .72);
+      const tail = u > .76, w = size * (tail ? .7 + (u - .76) * 14 : .8 + 2.5 * Math.sin(Math.PI * Math.min(1, u / .8) ** .72));
       const crest = u > .28 && u < .52 ? 1.6 : 0;
       for (let j = -w; j <= w + crest; j += .5) {
         // A notch in the tail makes the fork.
-        if (tail && Math.abs(j) < (u - .88) * 18) continue;
+        if (tail && Math.abs(j) < (u - .88) * 18 * size) continue;
         const k = j / w;
         dot(x - ty * j * up, y + tx * j * up, tail || k > 1 ? fin : k > .45 ? back : k < -.35 ? belly : flank);
       }

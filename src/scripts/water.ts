@@ -357,21 +357,51 @@ export function startWater(sub: HTMLElement, view: View) {
 
   // ── The minnow: it swims after the cursor, and the sub tries to hold it in its light ──
   const fish = minnow(), aim = { x: 0, y: 0 };
-  let stirred = -Infinity, lampAt = -Infinity, held = 0, lamp = 0;
+  let stirred = -Infinity, lampAt = -Infinity, held = 0, lamp = 0, lap = 0;
+  // Without a mouse the fish keeps the sub company, and comes to look at a tap.
+  const touch = matchMedia('not all and (any-pointer:fine)');
+  let call: { x: number; y: number; until: number } | undefined;
   function chase(dt: number) {
-    const wl = waterline();
-    if (mouse && !fish.out) { fish.enter(px, Math.max(py, wl + 24), BW); aim.x = px; aim.y = py; }
-    if (!fish.out) return;
+    const wl = waterline(), escort = touch.matches && !mouse;
+    lap += dt;
+    if (!fish.out) {
+      if (mouse) fish.enter(px, Math.max(py, wl + 24), BW, 1);
+      else if (escort && solid) fish.enter(BW, Math.max(BH * .6, wl + 24), BW, .75);
+      else return;
+      aim.x = fish.x; aim.y = fish.y;
+    }
+    if (call && t > call.until) call = undefined;
+    let to: { x: number; y: number };
+    // It circles whatever it has come to see.
+    if (mouse || escort && call) { const { x, y } = mouse ? { x: px, y: py } : call!; to = { x: x + Math.cos(lap * 1.5) * 15, y: y + 5 + Math.sin(lap * 3) * 5 }; }
+    else if (escort) {
+      // Down past the nose, then up behind the hull. It falls behind while the sub dives. On deck it stays overhead.
+      const s = box(sub), a = lap * 1.15;
+      to = docked
+        ? { x: s.x + s.w * (.5 + .55 * Math.cos(a)), y: s.y - s.w * (.2 + .1 * Math.sin(a * 2)) }
+        : { x: s.x + s.w * (.36 - .55 * Math.cos(a)), y: s.y + s.h * .5 + s.w * 1.25 * Math.sin(a) - clamp(vel * 5, -45, 45) };
+    }
     // With the cursor gone it leaves by the nearer side.
-    const to = mouse ? { x: px, y: py } : { x: fish.x < BW / 2 ? -60 : BW + 60, y: fish.y };
+    else to = { x: fish.x < BW / 2 ? -60 : BW + 60, y: fish.y };
     const force = fish.swim(dt, S, to, wl, behind(fish.x, fish.y));
     if (force) plunge(fish.x, wl, clamp(force / 260, .3, 1));
-    if (!mouse && (fish.x < -24 || fish.x > BW + 24)) fish.hide();
+    if (!mouse && !escort && (fish.x < -24 || fish.x > BW + 24)) fish.hide();
   }
+  // A tap on open water, not on a control and not the start of a scroll.
+  let down: PointerEvent | undefined;
+  addEventListener('pointerdown', e => { down = e.pointerType === 'touch' && e.isPrimary && !(e.target as Element).closest('a,button,.sub,.crab,.helm') ? e : undefined; }, { passive: true });
+  addEventListener('pointerup', e => {
+    if (!on || !down || e.pointerId !== down.pointerId || moved(down, e) || e.timeStamp - down.timeStamp > 400) return;
+    const x = e.clientX / S, y = e.clientY / S, wl = waterline();
+    if (y < wl) return;
+    puff(x, y, wl);
+    call = { x, y, until: t + 2.6 };
+    stirred = t;
+  }, { passive: true });
   // The light swings slower than the fish swims. When it does catch up, the fish bolts.
   function hunt(dt: number, s: ReturnType<typeof box>) {
     const lens = solid?.lens(), x = s.x + s.w * (.5 + (lens?.x ?? 0)), y = s.y + s.h / 2 + s.w * (lens?.y ?? 0);
-    const seen = !!lens && fish.out && mouse && !press && t - stirred < 5 && Math.hypot(fish.x - x, fish.y - y) > s.w * .7 && (fish.x - x) * facing > -s.w * .5;
+    const seen = !!lens && fish.out && (mouse || call) && !press && t - stirred < 5 && Math.hypot(fish.x - x, fish.y - y) > s.w * .7 && (fish.x - x) * facing > -s.w * .5;
     if (!seen) lampAt = -Infinity;
     else if (lampAt < 0) { lampAt = t; aim.x = x + facing * 50; aim.y = y + 20; held = 0; }
     // It stutters once as it comes on.
@@ -420,6 +450,7 @@ export function startWater(sub: HTMLElement, view: View) {
   const fizz = (x: number, y: number, r: number, wl: number) => {
     if (bubbles.length < 90) bubbles.push({ x0: x, x, y, r, vy: -rand(2, 10), ph: rand(0, TAU), wob: .6, top: Math.max(wl + 1, y - rand(18, 52)), shy: true });
   };
+  const puff = (x: number, y: number, wl: number) => { for (let i = 0; i < 6; i++) fizz(x + rand(-4, 4), y + rand(-3, 3), rand(.8, 2.6), wl); };
   // A faster crossing throws more water. The cap keeps scribbling across the surface cheap.
   function plunge(x: number, wl: number, force: number) {
     if (wl < 0 || wl > BH) return;
@@ -460,7 +491,7 @@ export function startWater(sub: HTMLElement, view: View) {
   addEventListener('pointerdown', e => {
     if (!on || e.pointerType === 'touch' || e.button !== 0 || (e.target as Element).closest('.sub,.crab,.helm')) return;
     const x = e.clientX / S, y = e.clientY / S, wl = waterline();
-    if (y > wl) for (let i = 0; i < 6; i++) fizz(x + rand(-4, 4), y + rand(-3, 3), rand(.8, 2.6), wl);
+    if (y > wl) puff(x, y, wl);
   }, { passive: true });
 
   // ── One frame: move everything, then draw it ──
@@ -481,7 +512,7 @@ export function startWater(sub: HTMLElement, view: View) {
     } else if (!crab.hidden) crab.hidden = true;
     // Fast scrolling and chapter jumps pass animals by without a ping.
     if (Math.abs(y - lastY) > innerHeight * 3 * passed) readyAt = t + .18;
-    if (y !== lastY) rising = y < lastY;
+    if (y !== lastY) { rising = y < lastY; if (touch.matches) stirred = t; }
     if (on && t >= readyAt && !press && performance.now() - lastPing > 600) {
       // One ring meets everything in view, nearest first.
       const found = animals.filter(inSight);
@@ -490,7 +521,8 @@ export function startWater(sub: HTMLElement, view: View) {
     vel = vel * .9 + (y - lastY) / S * .1; lastY = y;
     const s = box(sub), wl = waterline();
     if (solid) facing = solid.pose(dt, view.launch(y), view.dock(y), view.root(y), vel,
-      fish.out && mouse ? { x: (fish.x - s.x - s.w / 2) / s.w, y: (fish.y - s.y - s.h / 2) / s.w } : undefined, lamp > 0);
+      // On a phone it watches while the dive moves, then settles, so a reader's battery is not spent on turning the hull.
+      fish.out && (mouse || touch.matches && t - stirred < 4) ? { x: (fish.x - s.x - s.w / 2) / s.w, y: (fish.y - s.y - s.h / 2) / s.w } : undefined, lamp > 0);
     trail(dt, wl);
     lens = hunt(dt, s);
     const prop = { x: s.x + s.w * (.5 - .44 * facing), y: s.y + s.h * .56 };
@@ -834,7 +866,7 @@ export function startWater(sub: HTMLElement, view: View) {
     const idle = scrollY === lastY && Math.abs(vel) < .1 && !press &&
       !rings.length && !locks.length && !silt.length && t - launched > 1.3 && !effects.size && t - hailed > 3.1;
     // The fish has its own small canvas, so it can move on every frame without redrawing this one.
-    if (mouse || fish.out) {
+    if (mouse || fish.out || touch.matches) {
       if (t - stirred < 1.5 || elapsed >= 32) { chase(Math.min(.05, (now - swam) / 1000)); swam = now; }
     } else swam = now;
     if (idle && elapsed < 32) return;

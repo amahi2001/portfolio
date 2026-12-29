@@ -10,7 +10,7 @@ The header is a dive console: notched panels, a live depth readout, one pip per 
 
 Scrolling carries the waterline overhead. Near the first reef, kelp crosses in front of the hull. The sub then parks in its own lane between the text and the ruler until the station comes into view. At the bottom the hull settles onto the berth, the signal light changes, and the sub sends one sonar ping. Visitors can ping again by clicking or tapping the sub, or by pressing P.
 
-The sub is a solid object. It leaves the harbor facing right, swings round past the reader to face the text, tips its nose with the scroll and squares up to land. Dragging it sideways spins it without sending a ping. It then drifts back to its heading. While a mouse is on the page the sub watches the minnow that follows the cursor, left, right, up and down, without leaving its lane. With the fish in front of the hull it faces the reader. It looks away to land, and touch screens keep the plain heading. Bubbles, porthole glow and lamp follow the way it points.
+The sub is a solid object. It leaves the harbor facing right, swings round past the reader to face the text, tips its nose with the scroll and squares up to land. Dragging it sideways spins it without sending a ping. It then drifts back to its heading. While a mouse is on the page the sub watches the minnow that follows the cursor, left, right, up and down, without leaving its lane. With the fish in front of the hull it faces the reader. It looks away to land. On touch screens it watches while the page moves and for a few seconds after, then settles on its heading. Bubbles, porthole glow and lamp follow the way it points.
 
 Where the Sonar button is hidden, a single ripple around the hull invites a tap. On the way down the sub pings each animal once. The turtle tucks its head at 40 m, the whale flicks its tail at 450 m and the anglerfish answers at 1,500 m with an amber ring from its lure. On the way up, or after a jump, the sub pings any animal it has not met as soon as that animal is in view. Animals passed at speed stay unmet. Visitors can repeat any reaction with the sonar controls. The small lights beside the Lab services come on in reading order. They are decorative and carry no information about server health.
 
@@ -32,13 +32,15 @@ The turtle, whale, anglerfish and octopus are paintings, and `puppet.ts` moves t
 
 ## The cursor
 
-The cursor is a chunky white pixel arrow with a black edge. Links and buttons get a diver’s glove with an amber cuff, prose gets a pixel caret, and the sub gets an open hand that closes while it is dragged. These are native CSS cursors, so they move with the mouse even when the page is busy, and they need no script. `scripts/cursors.py` draws them at 16×16 art pixels, the most browsers allow. Touch screens never fetch them. Readers who ask for more contrast keep their system cursor.
+The cursor is a chunky white pixel arrow with a black edge. Links and buttons get a diver’s glove with an amber cuff, prose gets a pixel caret, and the sub gets an open hand that closes while it is dragged. These are native CSS cursors, so they move with the mouse even when the page is busy, and they need no script. `scripts/cursors.py` draws them at 16×16 art pixels, the most browsers allow. Touch screens need none, so they never fetch them. Readers who ask for more contrast keep their system cursor.
 
 Under water the moving cursor leaves small bubbles, which pass behind text. Crossing the surface throws up spray, higher at speed, and a cursor lifted out of the water drips for a moment. A click under water lets out a puff. All of it uses the effects canvas that is already running, and a moving cursor alone does not raise its idle frame rate. Pause and reduced motion stop the bubbles, the fish and the gaze but keep the shapes.
 
 A coral minnow swims after the cursor (`fish.ts`). It enters from the nearer side of the screen, trails the cursor by about a fifth of a second and circles it at rest. Its body is a chain that follows the path of the head, so it bends through turns, and it moves on every frame, unlike the rest of the cast. It has its own small canvas, so that costs no redraw of the large one. It stays under water, except for a leap after a cursor that breaks the surface, and it fades over text. It leaves when the cursor does.
 
 The sub wants a better look at it. The periscope lens lights up and throws a beam that swings slower than the fish swims, so it trails behind a moving cursor. When the cursor slows, the light catches up, the fish brightens for a moment, then bolts and leaves a puff of bubbles. After five seconds without mouse movement the sub gives up and the lamp goes out.
+
+Touch screens have no cursor to follow, so a slightly smaller fish keeps the sub company in its lane. It swims down past the nose and up behind the hull, falls back while the page scrolls, and circles overhead once the sub has docked. A tap on open water lets out a puff and calls the fish over, with the light behind it, and then it goes back. Taps on links, buttons and the sub keep their own meaning.
 
 ## What a ping finds
 

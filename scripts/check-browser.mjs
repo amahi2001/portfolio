@@ -254,6 +254,7 @@ async function checkSub(page, touch) {
     assert(Math.hypot(now.x + now.width / 2 - cx, now.y + now.height / 2 - cy) < 8, 'The sub left its lane to follow the cursor');
   }
   await leave();
+  if (touch) await checkEscort(page);
   await turned(40, 70);
   await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
 }
@@ -282,6 +283,20 @@ async function checkFish(page) {
   await lit;
   await page.evaluate(() => document.documentElement.dispatchEvent(new PointerEvent('pointerleave')));
   await page.waitForFunction(() => document.querySelector('.minnow').hidden);
+}
+
+// Without a mouse the fish keeps the sub company, comes to a tap on open water, then goes back.
+async function checkEscort(page) {
+  const within = (selector, reach) => page.waitForFunction(([selector, reach]) => {
+    const middle = el => { const r = el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; };
+    const fish = document.querySelector('.minnow'), [x, y] = middle(fish), [cx, cy] = middle(document.querySelector(selector));
+    return !fish.hidden && Math.hypot(x - cx, y - cy) < reach;
+  }, [selector, reach]);
+  await within('.sub', 90);
+  const role = page.locator('.timeline .role').first(), box = await role.boundingBox();
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  await within('.timeline .role', 70);
+  await within('.sub', 90);
 }
 
 // Pixel cursors load, and links, text and the sub keep the shapes readers expect.
