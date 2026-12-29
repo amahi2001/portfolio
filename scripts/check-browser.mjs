@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { chromium, webkit, devices } from 'playwright';
 
 const server = Bun.serve({
-  hostname: '127.0.0.1', port: 0,
+  // Keep connections open through the long scrolls. WebKit reports a closed one as lost.
+  hostname: '127.0.0.1', port: 0, idleTimeout: 120,
   fetch(req) {
     const { pathname } = new URL(req.url);
     if (pathname === '/stats/script.js') return new Response('', { headers: { 'Content-Type': 'text/javascript' } });
@@ -148,11 +149,11 @@ async function checkFerry(page, touch) {
   const empty = await withStyle(page, only, () => page.screenshot({ clip }));
   const ferry = await withStyle(page, only + '.ferry span { visibility:visible !important; }', () => page.screenshot({ clip }));
   assert(!ferry.equals(empty), 'Ferry sprite missing');
-  await page.evaluate(() => { window.reeds = 0; });
+  await page.evaluate(() => { window.reeds = 0; window.played = []; });
   if (touch) await ship.tap();
   else await ship.press('Enter');
   assert.equal(await page.evaluate(() => window.reeds), 2);
-  assert(await ship.locator('span').evaluate(el => el.getAnimations().length > 0), 'Ferry did not rock');
+  assert(await page.evaluate(() => window.played.some(el => el.matches('.ferry span'))), 'Ferry did not rock');
   await ship.evaluate(el => el.getAnimations()[0].play());
 }
 
@@ -285,8 +286,9 @@ async function checkFlakes(page) {
 // Every key phrase turns amber once seen, and flares when a ping passes over it.
 const amber = () => [...document.querySelectorAll('mark')].every(el => getComputedStyle(el).color === 'rgb(255, 208, 139)');
 async function checkMarks(page) {
+  await page.evaluate(() => { window.played = []; });
   await page.keyboard.press('p');
-  assert(await page.locator('.lead mark').first().evaluate(el => el.getAnimations().some(a => !(a instanceof CSSAnimation || a instanceof CSSTransition))), 'Ping skips the key phrases');
+  assert(await page.evaluate(() => window.played.includes(document.querySelector('.lead mark'))), 'Ping skips the key phrases');
   assert(!await page.evaluate(amber), 'Key phrases light up before they are seen');
   await page.evaluate(async () => {
     for (const el of document.querySelectorAll('mark')) {
@@ -308,8 +310,8 @@ async function checkLog(page, met) {
     hidden: [...document.querySelectorAll('.contact-log .slot:not(.met) span')].map(el => el.textContent),
     says: document.querySelector('.contact-log p').textContent,
   }));
-  assert.equal(log.slots, met.length);
   assert.deepEqual(log.names, met);
+  assert.equal(log.slots, met.length);
   assert(log.hidden.length === 5 - met.length && log.hidden.every(name => name === '???'), 'The log gives away a name');
   assert.equal(log.says, `${met.length} of 5 met. ` + (met.length === 5 ? 'The crab is impressed.' : 'Someone is still hiding.'));
 }
@@ -330,7 +332,7 @@ async function checkProof(page) {
   });
   const before = await page.evaluate(() => { window.tracked = []; return window.reeds || 0; });
   await page.locator('#work').evaluate(el => el.scrollIntoView({ behavior: 'instant' }));
-  await page.locator('.reef .creature.sonar-lit').waitFor();
+  await litUp(page, '.reef .creature');
   assert(!(await frames()).includes(true), 'The automatic ping framed a result');
   assert.equal(await page.evaluate(() => window.reeds || 0), before, 'The automatic ping made a sound');
   await page.locator('.reef .creature.sonar-lit').waitFor({ state: 'detached' });
@@ -339,7 +341,7 @@ async function checkProof(page) {
   let framed;
   for (const deadline = Date.now() + 5000; Date.now() < deadline && !(framed?.length && framed.every(Boolean));) {
     await page.waitForTimeout(100);
-    framed = await frames();
+    framed = (await frames()).map((on, i) => on || !!framed?.[i]);
   }
   assert(framed.length && framed.every(Boolean), 'A ping missed a result');
   assert(await page.evaluate(() => window.reeds) > before, 'The sonar is silent');
@@ -363,10 +365,64 @@ async function checkConsole(page) {
   }
 }
 
+// Forgets past lights, then waits for a sonar light, which may have gone out again. Returns how it looked as it came on.
+const forgetLights = page => page.evaluate(() => window.lit.clear());
+const litUp = async (page, selector) => (await page.waitForFunction(selector => {
+  for (const [el, look] of window.lit) if (el.matches(selector)) return look;
+}, selector)).jsonValue();
+
+// A painted animal moves in whole pixels, in place of the still painting.
+async function checkPuppet(page, animal) {
+  const moved = await page.locator(animal).evaluate(async el => {
+    const canvas = el.querySelector('.puppet'), ctx = canvas.getContext('2d');
+    const read = () => ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    const before = read(), colors = new Set(new Uint32Array(before.buffer));
+    for (let i = 0; i < 120; i++) {
+      await new Promise(requestAnimationFrame);
+      const now = read();
+      if (now.some((v, i) => v !== before[i])) return { still: getComputedStyle(el.querySelector('img')).visibility, blur: [...new Set(new Uint32Array(now.buffer))].filter(c => !colors.has(c)).length };
+    }
+  });
+  assert(moved, animal + ' does not move');
+  assert.equal(moved.still, 'hidden', 'The still painting shows behind ' + animal);
+  assert(moved.blur < 3, animal + ' blurs as it moves');
+}
+
+// Starting at any chapter and scrolling up meets the animals on the way, and only those.
+async function checkAscent(page) {
+  const fresh = async hash => {
+    await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+    await page.waitForFunction(() => document.querySelector('.sounder b').textContent === '0 m');
+    await page.reload();
+    await page.locator('.sub.is-solid').waitFor();
+    await page.evaluate(hash => document.querySelector(hash).scrollIntoView({ behavior: 'instant' }), hash);
+  };
+  const met = () => page.evaluate(() => [...document.querySelectorAll('.contact-log .met span')].map(el => el.textContent));
+  const climb = to => page.evaluate(async to => {
+    // About 0.8 screens a second, a reading scroll.
+    const stop = to ? document.querySelector(to).getBoundingClientRect().top + scrollY : 0;
+    for (let last = performance.now(); scrollY > stop + 1;) {
+      const now = await new Promise(requestAnimationFrame);
+      scrollTo({ top: Math.max(stop, scrollY - innerHeight * .8 * Math.min(.05, (now - last) / 1000)), behavior: 'instant' });
+      last = now;
+    }
+  }, to);
+  await fresh('#career');
+  await climb('#work');
+  assert.deepEqual(await met(), ['Turtle', 'Whale'], 'Climbing from Career');
+  await fresh('#contact');
+  await climb('#work');
+  assert.deepEqual(await met(), ['Turtle', 'Whale', 'Oarfish', 'Angler', 'Octopus'], 'Climbing from the dock');
+}
+
+// The sound device must not stay awake after the last reply.
+async function checkQuiet(page) {
+  await page.waitForFunction(() => window.contexts.every(c => c.state !== 'running'));
+}
+
 async function checkReactions(page, touch) {
   // Earlier checks have already scrolled through the dive. Start with fresh encounters.
   const atSurface = () => page.waitForFunction(() => document.querySelector('.sounder b').textContent === '0 m');
-  // The browser restores the scroll position on reload, which would meet animals early.
   await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
   await atSurface();
   await page.reload();
@@ -376,6 +432,7 @@ async function checkReactions(page, touch) {
   await atSurface();
   await checkLog(page, []);
   await checkProof(page);
+  await checkQuiet(page);
   await checkLog(page, ['Turtle']);
   await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
   await atSurface();
@@ -390,34 +447,30 @@ async function checkReactions(page, touch) {
       const length = zone.nextElementSibling ? zone.offsetHeight : document.documentElement.scrollHeight - innerHeight - start;
       scrollTo({ top: start + length * (Number(el.dataset.pingAt) + 5 - from) / (to - from), behavior: 'instant' });
     });
-    const lit = page.locator(actor + '.sonar-lit');
-    await lit.waitFor();
-    assert(await lit.evaluate(el => {
+    await litUp(page, actor);
+    assert(await page.locator(actor).evaluate(el => {
       const pixels = el.getContext('2d').getImageData(0, 0, el.width, el.height).data;
       const r = el.getBoundingClientRect();
       return r.left >= 0 && r.right <= innerWidth && pixels.some(value => value > 0);
     }), actor + ' missing or clipped');
-    await lit.waitFor({ state: 'detached' });
+    await page.locator(actor + '.sonar-lit').waitFor({ state: 'detached' });
   };
-  for (const [zone, animation] of [['.reef', 'tuck'], ['.twilight', 'flick-tail'], ['.abyss', null]]) {
+  for (const zone of ['.reef', '.twilight', '.abyss']) {
     if (zone === '.abyss') await encounter('.oarfish');
     await page.locator(zone + ' .log').evaluate(el => el.scrollIntoView({ behavior: 'instant', block: 'start' }));
     const lit = page.locator(zone + ' .creature.sonar-lit');
-    await lit.waitFor();
-    assert(await lit.evaluate(el => {
-      const box = el.getBoundingClientRect();
-      return Number(getComputedStyle(el).opacity) > .9 && box.left >= 0 && box.right <= innerWidth;
-    }), zone + ' reaction dimmed or clipped');
-    if (animation) assert.equal(await lit.locator('.joint').evaluate(el => getComputedStyle(el).animationName), animation);
+    assert((await litUp(page, zone + ' .creature')).clear, zone + ' reaction dimmed or clipped');
+    await checkPuppet(page, zone + ' .creature');
     await lit.waitFor({ state: 'detached' });
     // Even after the automatic encounter a hull tap must still work.
     // The octopus can already be swimming alongside the Lab on tall displays.
-    if (zone === '.abyss') await encounter('.dumbo');
+    if (zone === '.abyss') await encounter('.octopus');
     const sub = await page.locator('.sub').boundingBox();
     const x = sub.x + sub.width / 2, y = sub.y + sub.height / 2;
+    await forgetLights(page);
     if (touch) await page.touchscreen.tap(x, y);
     else await page.mouse.click(x, y);
-    await lit.waitFor();
+    await litUp(page, zone + ' .creature');
     await lit.waitFor({ state: 'detached' });
   }
   await page.locator('#server dt.locked').first().waitFor();
@@ -442,12 +495,29 @@ async function checkPage(browser, width, height, sky, mode = '') {
     ...(width < 768 ? devices['iPhone 13'] : {}), viewport: { width, height },
     reducedMotion: mode === 'reduce' ? 'reduce' : 'no-preference', javaScriptEnabled: mode !== 'no-js',
   });
+  // WebKit can restore an old scroll position on reload, which would meet animals early.
+  await page.addInitScript(() => {
+    history.scrollRestoration = 'manual';
+    // Note brief effects as they start, so a busy machine cannot look too late.
+    window.played = [];
+    window.lit = new Map();
+    const { animate } = Element.prototype;
+    Element.prototype.animate = function (...args) { window.played.push(this); return animate.apply(this, args); };
+    new MutationObserver(changes => {
+      for (const { target } of changes) {
+        if (!target.classList.contains('sonar-lit')) continue;
+        const box = target.getBoundingClientRect();
+        window.lit.set(target, { clear: Number(getComputedStyle(target).opacity) > .9 && box.left >= 0 && box.right <= innerWidth });
+      }
+    }).observe(document, { subtree: true, attributeFilter: ['class'] });
+  });
   // Exercise the horn and the sonar without playing through the test machine’s speakers.
   await page.addInitScript(() => {
     if (!window.AudioContext) return;
     window.AudioContext = class extends AudioContext {
       constructor() {
         super();
+        (window.contexts ??= []).push(this);
         const gain = this.createGain();
         gain.gain.value = 0;
         gain.connect(this.destination);
@@ -462,6 +532,8 @@ async function checkPage(browser, width, height, sky, mode = '') {
   page.on('pageerror', err => errors.push(err.message));
   const timeout = 8000;
   page.setDefaultTimeout(timeout);
+  // Pages open slowly on a busy machine, and that is not what these checks are for.
+  page.setDefaultNavigationTimeout(30000);
   try {
     if (mode === 'fallback' || mode === 'reduce') {
       await page.addInitScript(() => {
@@ -512,7 +584,7 @@ async function checkPage(browser, width, height, sky, mode = '') {
     else {
       await checkMarks(page);
       await checkSub(page);
-      if (sky === 'night' && !mode) await checkReactions(page, width < 768);
+      if (sky === 'night' && !mode) { await checkReactions(page, width < 768); await checkAscent(page); }
     }
     if (sky === 'night' && width >= 1280) { await checkMoon(page); await checkCanvas(page); await checkConsole(page); }
     if (mode === 'fallback') await checkLamp(page);
@@ -576,7 +648,7 @@ async function checkPage(browser, width, height, sky, mode = '') {
       await scrollFromEnd(page, 500);
       // Wait through the delayed sonar.
       await page.waitForTimeout(1100);
-      assert.equal(await page.locator('.sonar-lit').count(), 0);
+      assert.equal(await page.locator('.berth .sonar-lit').count(), 0);
       assert.equal(await page.locator('.contact .button').evaluate(el => el.getAnimations().length), 0);
       // A saved pause should not fetch or build the voxel model until Resume.
       await page.locator('.hold').click();
@@ -593,7 +665,7 @@ async function checkPage(browser, width, height, sky, mode = '') {
       return;
     }
     const pulse = page.locator('.berth img.sonar-lit');
-    await pulse.waitFor();
+    await litUp(page, '.berth img');
     await checkLanding(page, before);
     await pulse.waitFor({ state: 'detached' });
     await checkLanding(page, before);

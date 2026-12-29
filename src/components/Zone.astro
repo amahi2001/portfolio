@@ -20,13 +20,12 @@ const { cls, id, depth, name, labelledby, creature, animal, pingAt, facts = [] }
     <div class="landscape">{cls === 'surface' && ['lit a', 'lit b', 'lit c', 'lit beacon', 'statue'].map(layer => <i class={layer}></i>)}</div>
     {cls === 'reef' && <div class="dim"></div>}
     {creature && <div class="creature" data-animal={animal} data-ping-at={pingAt}>
-      {cls !== 'abyss' && <img class="joint" src={creature.src} alt="" loading="lazy" width={creature.width} height={creature.height} />}
       <img src={creature.src} alt="" loading="lazy" width={creature.width} height={creature.height} />
     </div>}
     {creature && <div class="fore"></div>}
     {cls === 'abyss' && <div class="dark"></div>}
     {cls === 'twilight' && <canvas class="oarfish" width="160" height="54" data-animal="Oarfish" data-ping-at="810" hidden></canvas>}
-    {cls === 'abyss' && <canvas class="dumbo" width="128" height="128" data-animal="Octopus" data-ping-at="2750" hidden></canvas>}
+    {cls === 'abyss' && <canvas class="octopus" width="128" height="109" data-animal="Octopus" data-ping-at="2750" hidden></canvas>}
     <div class="marine-snow"></div>
     {facts.length > 0 && <div class="facts">{facts.map(text => <p>{text}</p>)}</div>}
   </div>

@@ -6,6 +6,8 @@
 // Buffer, dithering and glow approach adapted from Sprite Fusion's
 // pixel-art-vfx (MIT, Copyright (c) 2026 Hugo Duprez; see /assets/licenses).
 import { skyLight } from './sky.ts';
+import octopusArt from '../assets/octopus.webp?url';
+import { animate, puppet } from './puppet.ts';
 import { hush, sonar } from './sound.ts';
 import { sprite } from './wildlife.ts';
 import type { SolidSub } from './sub-3d.ts';
@@ -76,11 +78,14 @@ export function startWater(sub: HTMLElement, view: View) {
   const col = new Buffer('color'), light = new Buffer('light');
   const marks = $$('mark'), facts = $$('.facts'), berth = $('.berth img'), dark = $('.dark');
   const turtle = $('.reef .creature'), whale = $('.twilight .creature'), angler = $('.abyss .creature');
-  const oarfish = $<HTMLCanvasElement>('.oarfish'), dumbo = $<HTMLCanvasElement>('.dumbo'), crab = $<HTMLCanvasElement>('.crab');
-  const animals = [turtle, whale, angler, oarfish, dumbo], sights = [...animals, berth];
+  const oarfish = $<HTMLCanvasElement>('.oarfish'), octopus = $<HTMLCanvasElement>('.octopus'), crab = $<HTMLCanvasElement>('.crab');
+  const animals = [turtle, whale, angler, oarfish, octopus], sights = [...animals, berth];
   // What a ping is for: each result with its subject, each employer and each lab service.
   const proof = $$('.catch,.strip a,.timeline h3,#server dt');
-  const swim = sprite(oarfish, 'oarfish'), flap = sprite(dumbo, 'dumbo'), wave = sprite(crab, 'crab');
+  const swim = sprite(oarfish, 'oarfish'), wave = sprite(crab, 'crab');
+  const painted = [{ el: turtle, body: animate(turtle, 'turtle') }, { el: whale, body: animate(whale, 'whale') }, { el: angler, body: animate(angler, 'angler') }];
+  // The octopus only shows with motion, so its art waits until the reader is near.
+  const ink = new Image(), jet = puppet(octopus, ink, 'octopus');
   let S = 3, BW = 0, BH = 0, on = false, raf = 0, t = 0, t0 = 0;
   const box = (el: HTMLElement | Range) => { const r = el.getBoundingClientRect(); return { x: r.left / S, y: r.top / S, w: r.width / S, h: r.height / S, on: r.bottom > 0 && r.top < innerHeight }; };
   const waterline = () => (innerHeight * .47 - scrollY) / S;
@@ -156,6 +161,13 @@ export function startWater(sub: HTMLElement, view: View) {
     }
     paint(t, sinceHit(el));
   }
+  // On the way down each animal waits for its depth. On the way up, or after a jump past it, being in view is enough.
+  function inSight(el: HTMLElement) {
+    if (greeted.has(el) || hitAt.has(el) || !(rising || Math.round(view.depth) >= Number(el.dataset.pingAt))) return false;
+    if (!view.onScreen(el) || Number(el.style.opacity || 1) < .3) return false;
+    const b = box(el), y = b.y + b.h / 2;
+    return b.w > 0 && y > 0 && y < BH;
+  }
   function play(el: HTMLElement, frames: Keyframe[], options: KeyframeAnimationOptions) {
     const animation = el.animate(frames, options);
     effects.add(animation);
@@ -163,13 +175,12 @@ export function startWater(sub: HTMLElement, view: View) {
   }
   let landing: ReturnType<typeof setTimeout>, flash = 0, docked = false, welcomed = false;
   const greeted = new Set<HTMLElement>();
-  let target: HTMLElement | null = null, readyAt = 0;
+  let readyAt = 0, rising = false;
   let hailed = -Infinity, mast = 0;
   let locks: { range: Range; at: number }[] = [];
   let bubbles: Bubble[] = [], pops: { x: number; y: number; r: number; k: number }[] = [], rings: { x: number; y: number; r: number; k: number; speed: number }[] = [];
   let silt: { x: number; y: number; vx: number; vy: number; life: number; max: number; c: number; big: boolean }[] = [], spray: { x: number; y: number; vx: number; vy: number }[] = [];
   function cancel() {
-    target = null;
     hailed = -Infinity;
     lastSignal = -Infinity;
     invite = false;
@@ -180,6 +191,7 @@ export function startWater(sub: HTMLElement, view: View) {
     for (const el of hitAt.keys()) el.classList.remove('sonar-lit');
     hitAt.clear();
     locks = [];
+    readyAt = t + .18;
     hush();
     rings = []; silt = []; flash = 0;
   }
@@ -197,9 +209,12 @@ export function startWater(sub: HTMLElement, view: View) {
   for (const el of [...marks, ...$$('#server dt')]) spotter.observe(el);
 
   const center = (b: ReturnType<typeof box>) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
-  const lure = (b: ReturnType<typeof box>) => ({ x: b.x + b.w * .928, y: b.y + b.h * .235 });
+  const lure = (b: ReturnType<typeof box>) => {
+    const { x, y } = painted[2].body.tip(4);
+    return { x: b.x + b.w * (.928 + x / 128), y: b.y + b.h * (.235 + y / 81) };
+  };
   let lastPing = -Infinity, lastSignal = -Infinity;
-  function ping(only?: HTMLElement) {
+  function ping(only?: HTMLElement[]) {
     // One ping per recoil, so mashing the key or the hull can't restart it mid-squash.
     const now = performance.now();
     if (!on || now - lastPing < 300) return;
@@ -218,7 +233,7 @@ export function startWater(sub: HTMLElement, view: View) {
     if (view.atBottom) play(dark, [{ opacity: .2, offset: 0 }], { duration: 1600, easing: 'ease-in' });
     // Each creature lights when the ring front reaches it, nearest first.
     const replies: { name: string; after: number }[] = [];
-    for (const el of only ? [only] : sights) {
+    for (const el of only ?? sights) {
       const b = view.onScreen(el) && box(el);
       if (!b || !b.on || sinceHit(el) < .9) continue;
       const distance = el === angler ? away(lure(b)) : away(center(b)) - Math.min(b.w, b.h) * .3;
@@ -315,7 +330,9 @@ export function startWater(sub: HTMLElement, view: View) {
       play($('.contact .button'), [{ scale: '1' }, { scale: '1.07' }, { scale: '1' }], { duration: 480, delay: 650, easing: EASE_BACK });
     }
     flash = 1;
-    landing = setTimeout(() => ping(berth), 650);
+    landing = setTimeout(() => ping([berth]), 650);
+    // The dock answers first. Animals in view get their turn after it.
+    readyAt = t + 1.6;
   }
 
   function splash(x: number, y: number, w: number) {
@@ -329,22 +346,24 @@ export function startWater(sub: HTMLElement, view: View) {
   const plankton = Array.from({ length: 30 }, () => ({ x: Math.random(), y: Math.random(), per: rand(1.8, 3.6), ph: Math.random(), seed: rand(0, 100) }));
   let lastY = scrollY, vel = 0, due = 0, wasUnder: boolean | undefined;
 
-  function step(dt: number) {
+  /** `dt` moves things and is capped, so a slow frame never makes them leap. `passed` is the real time since the last frame. */
+  function step(dt: number, passed: number) {
     t += dt;
     const y = scrollY;
     pass(oarfish, swim, 210);
-    pass(dumbo, flap, 630);
+    pass(octopus, (t, age) => { if (!ink.src) ink.src = octopusArt; jet.paint(t, age); }, 630);
+    for (const { el, body } of painted) if (view.onScreen(el)) body.paint(t, sinceHit(el));
     if (view.depth > 2650) {
       if (crab.hidden) crab.hidden = false;
       wave(t, sinceHit(berth), animals.every(el => greeted.has(el)));
     } else if (!crab.hidden) crab.hidden = true;
-    // Let fast scrolling and chapter jumps pass through without queuing a series of pings.
-    if (target && on) {
-      if (Math.abs(y - lastY) > innerHeight * 2 * dt) readyAt = t + .18;
-      if (t >= readyAt && !press) {
-        if (!greeted.has(target) && view.onScreen(target) && box(target).on) ping(target);
-        target = null;
-      }
+    // Fast scrolling and chapter jumps pass animals by without a ping.
+    if (Math.abs(y - lastY) > innerHeight * 3 * passed) readyAt = t + .18;
+    if (y !== lastY) rising = y < lastY;
+    if (on && t >= readyAt && !press && performance.now() - lastPing > 600) {
+      // One ring meets everything in view, nearest first.
+      const found = animals.filter(inSight);
+      if (found.length) ping(found);
     }
     vel = vel * .9 + (y - lastY) / S * .1; lastY = y;
     if (solid) facing = solid.pose(dt, view.launch(y), view.dock(y), view.root(y), vel);
@@ -683,11 +702,11 @@ export function startWater(sub: HTMLElement, view: View) {
     raf = requestAnimationFrame(frame);
     // Ambient pixels can idle at 30 Hz. Render every frame during scrolling and reactions.
     const elapsed = now - t0;
-    const idle = scrollY === lastY && Math.abs(vel) < .1 && !press && !target &&
+    const idle = scrollY === lastY && Math.abs(vel) < .1 && !press &&
       !rings.length && !locks.length && !spray.length && !silt.length && !effects.size && t - hailed > 3.1;
     if (idle && elapsed < 32) return;
     t0 = now;
-    const hull = step(Math.min(.05, elapsed / 1000));
+    const hull = step(Math.min(.05, elapsed / 1000), elapsed / 1000);
     draw(hull);
   }
   document.addEventListener('visibilitychange', go);
@@ -710,8 +729,7 @@ export function startWater(sub: HTMLElement, view: View) {
       if (!loading) (window.requestIdleCallback ?? setTimeout)(loadHull);
       go();
     },
-    aim(el: HTMLElement | null) { target = on && el && !greeted.has(el) ? el : null; readyAt = t + .18; },
-    land(landed: boolean) { docked = landed; target = null; if (!landed) cancel(); else if (on) dock(); },
+    land(landed: boolean) { docked = landed; if (!landed) cancel(); else if (on) dock(); },
     pop(el: HTMLElement) { if (on) el.animate([{ scale: '1' }, { scale: '1.7' }, { scale: '1' }], { duration: 260, easing: EASE_OUT }); },
   };
 }

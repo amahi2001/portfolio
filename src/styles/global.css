@@ -181,14 +181,16 @@ body::after { content:""; position:fixed; inset:0; z-index:10; pointer-events:no
 .marine-snow { position:absolute; inset:-12% 0; opacity:.46; background:url("../assets/plankton.png") 0 0 / 206px 260px; }
 .creature { position:absolute; z-index:1; display:block; width:max(var(--native),round(nearest,var(--size),var(--native))); height:auto; top:var(--top); left:var(--left); }
 .creature img { display:block; width:100%; height:auto; }
-.creature .joint { position:absolute; inset:0; visibility:hidden; }
-.oarfish,.dumbo,.crab { position:absolute; pointer-events:none; image-rendering:pixelated; height:auto; }
-.oarfish,.dumbo { z-index:2; translate:0 calc(-18svh * var(--swim)); transition:filter .4s; }
+/* With motion, puppet.ts draws the same painting over the still one. */
+.creature.is-live img { visibility:hidden; }
+.puppet { position:absolute; height:auto; image-rendering:pixelated; }
+.oarfish,.octopus,.crab { position:absolute; pointer-events:none; image-rendering:pixelated; height:auto; }
+.oarfish,.octopus { z-index:2; translate:0 calc(-18svh * var(--swim)); transition:filter .4s; }
 .oarfish { width:min(35vw,36rem); left:3%; top:73%; rotate:-9deg; }
 /* Whole art pixels, the same size as the angler's beside it. */
-.dumbo { width:max(128px,round(nearest,clamp(8rem,16vw,16rem),128px)); left:63%; top:52%; }
+.octopus { width:max(128px,round(nearest,clamp(8rem,16vw,16rem),128px)); left:63%; top:52%; }
 .crab { width:21%; left:30%; bottom:33%; transform-origin:bottom; --motion:scuttle; --along:--dock-run; }
-.still :is(.oarfish,.dumbo,.crab) { visibility:hidden; }
+.still :is(.oarfish,.octopus,.crab) { visibility:hidden; }
 /* Foreground silhouettes: the closest layer, so it drifts fastest. */
 .fore { --fore-h:78; position:absolute; z-index:1; inset:auto 0 -10%; height:calc(var(--fore-h) * 1%); background:var(--fore) center bottom / max(round(up,100vw,480px),round(up,var(--fore-h) * 2svh,480px)) auto no-repeat; }
 /* Reading light: the reef dims while its chapter is being read and returns to full colour between chapters. */
@@ -226,9 +228,9 @@ body::after { content:""; position:fixed; inset:0; z-index:10; pointer-events:no
   .creature { --size:calc(var(--lane) - 1.8rem); --left:calc(100% - var(--size) - .4rem);
     --x0:5%; --x1:-9%; width:var(--size); opacity:var(--swim-alpha,.26); }
   .creature.sonar-lit { --swim-alpha:1; z-index:3; }
-  .oarfish,.dumbo { left:calc(100% - var(--lane) + 1.4rem); translate:0 calc(-9svh * var(--swim)); }
+  .oarfish,.octopus { left:calc(100% - var(--lane) + 1.4rem); translate:0 calc(-9svh * var(--swim)); }
   .oarfish { width:8.6rem; top:76%; margin-left:-1.9rem; rotate:-79deg; }
-  .dumbo { width:4.8rem; top:30%; }
+  .octopus { width:4.8rem; top:30%; }
   .zone:not(.surface) .ocean::before { z-index:2; background:linear-gradient(90deg,var(--shade) 58%,color-mix(in srgb,var(--shade) 45%,transparent)); }
 }
 
@@ -436,7 +438,7 @@ mark { background:none; color:var(--amber); }
   .surface .landscape { --art-w:max(100vw,100svh * 1.5015); }
   .fore { background:var(--fore) center bottom / cover no-repeat; }
   .creature { width:var(--size); }
-  .dumbo { width:clamp(8rem,16vw,16rem); }
+  .octopus { width:clamp(8rem,16vw,16rem); }
   .kelp-crossing img { width:clamp(6rem,13vw,14rem); }
 }
 
@@ -627,32 +629,6 @@ mark { background:none; color:var(--amber); }
   .js:not(.still) .contact-log.all p canvas { animation:hop .5s steps(4) 3; }
   .sub.pressed > * { transform:scale(.96,.92); }
   .js:not(.still) .sub:active { cursor:grabbing; }
-
-  /* Split the same sprite at the neck or tail only during a sonar response.
-     Overlap the joint so it never opens a gap at the edge of the shell or flukes. */
-  .sonar-lit .joint { visibility:visible; }
-  .sonar-lit .joint + img { position:relative; }
-  .reef .sonar-lit .joint { clip-path:polygon(0 20%,21% 20%,21% 34%,29% 55%,0 55%); animation:tuck .48s steps(1); }
-  .reef .sonar-lit .joint + img { clip-path:polygon(0 0,100% 0,100% 100%,0 100%,0 55%,25% 55%,20% 34%,20% 20%,0 20%); }
-  .twilight .sonar-lit .joint { clip-path:inset(0 0 75% 0); transform-origin:82% 22%; animation:flick-tail .48s steps(1); }
-  .twilight .sonar-lit .joint + img { clip-path:inset(21% 0 0 0); }
-}
-@keyframes tuck {
-  0%,100% { transform:none; }
-  12.5%,75% { transform:translate(3.75%,2.44%); }
-  25% { transform:translate(8.75%,4.88%); }
-  62.5% { transform:translate(6.25%,3.66%); }
-  87.5% { transform:translate(1.875%,1.22%); }
-}
-@keyframes flick-tail {
-  0%,100% { transform:none; }
-  12.5% { transform:rotate(-9deg); }
-  25% { transform:rotate(8deg); }
-  37.5% { transform:rotate(22deg); }
-  50% { transform:rotate(16deg); }
-  62.5% { transform:rotate(6deg); }
-  75% { transform:rotate(-6deg); }
-  87.5% { transform:rotate(-3deg); }
 }
 @keyframes logged { from { background:var(--amber); scale:1.2; } }
 @keyframes hop { 50% { translate:0 -6px; } }

@@ -8,7 +8,7 @@ Abrar Mahi’s portfolio, built with [Astro](https://docs.astro.build) and serve
 - Name, role, contact links and the page’s prose live in `src/data/profile.ts`. The HTML, `/index.md` and `/llms.txt` are all generated from it, so the current role stays in sync everywhere. Wrap a key phrase in `**` to have the sonar light it up.
 - When the content changes, set `updated` in `src/data/profile.ts` by hand. It dates the page, `/index.md`, `/llms.txt`, `/sitemap.xml` and the structured data in `src/components/Head.astro`. A release with no content change keeps the old date.
 - Layout is `src/pages/index.astro`, with `Zone`, `WorkCard` and `Head` in `src/components/`.
-- Styles are `src/styles/global.css`. In `src/scripts/`, `dive.ts` runs the depth instruments, `water.ts` the pixel effects, `sky.ts` the clock, `sub-3d.ts` the submarine, `contacts.ts` the contact log and `sound.ts` the sonar’s voice.
+- Styles are `src/styles/global.css`. In `src/scripts/`, `dive.ts` runs the depth instruments, `water.ts` the pixel effects, `sky.ts` the clock, `sub-3d.ts` the submarine, `puppet.ts` the painted animals, `wildlife.ts` the drawn ones, `contacts.ts` the contact log and `sound.ts` the sonar’s voice.
 - Scenery, sprites and fonts live in `src/assets/`, where the build adds a hash to each name, so the server can cache them for a year. New art goes through `scripts/pixelize.py`. `public/assets/` keeps only the files other sites link to.
 - `scripts/fonts.py` cuts the fonts in `art/fonts/` down to the characters the page uses. `bun run test` fails when the copy needs one that is missing. After changing the lead in `src/data/profile.ts`, run `bun scripts/card.mjs` to redraw the share card.
 
