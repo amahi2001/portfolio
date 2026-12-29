@@ -8,7 +8,7 @@ export const profile = {
   // Topics for search engines. Each word must appear on the page.
   topics: ['Applied AI', 'Generative AI', 'AI agents', 'AI search', 'Document extraction', 'Graph RAG', 'MCP', 'NixOS'],
   // Change this by hand when the content changes, not on every release. It dates the page, index.md, llms.txt, the sitemap and the structured data.
-  updated: '2026-12-28',
+  updated: '2026-12-29',
   email: 'amahi2001@gmail.com',
   site: 'https://amahi.dev',
   github: 'https://github.com/amahi2001',
@@ -27,7 +27,7 @@ export const profile = {
   labIntro: 'My old gaming PC, rebuilt as a server. I declare every service below in one NixOS repository, so I can rebuild the whole machine from it.',
   labLink: 'View my NixOS server configuration',
   origin: 'New York Harbor, 40.67° N 74.04° W',
-  colophon: 'Built with Claude and a lot of arguing. Served from the box at the bottom of this page.',
+  colophon: 'Served from the box at the bottom of this page.',
 } as const;
 
 export const updatedText = new Date(profile.updated).toLocaleDateString('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
