@@ -88,7 +88,10 @@ export function startWater(sub: HTMLElement, view: View) {
   const ink = new Image(), jet = puppet(octopus, ink, 'octopus');
   let S = 3, BW = 0, BH = 0, on = false, raf = 0, t = 0, t0 = 0;
   const box = (el: HTMLElement | Range) => { const r = el.getBoundingClientRect(); return { x: r.left / S, y: r.top / S, w: r.width / S, h: r.height / S, on: r.bottom > 0 && r.top < innerHeight }; };
-  const waterline = () => (innerHeight * .47 - scrollY) / S;
+  // Safari's toolbar changes innerHeight but not the harbor art, so the waterline follows the art.
+  const harbor = $('.surface .landscape');
+  let sea = 0;
+  const waterline = () => (sea - scrollY) / S;
   let invite = matchMedia('(max-width: 64rem)').matches && !location.hash;
 
   // Which way the sub points: 1 is right, -1 is left. The solid sub updates it.
@@ -110,6 +113,7 @@ export function startWater(sub: HTMLElement, view: View) {
   function measure() {
     // One effect pixel ≈ one scenery pixel: the backgrounds are 512×341 art pixels.
     const was = S;
+    sea = harbor.offsetHeight * .47;
     S = clamp(Math.round(Math.max(innerWidth / 512, innerHeight / 341)), 2, 6);
     const w = Math.ceil(innerWidth / S), h = Math.ceil(innerHeight / S);
     if (w !== BW || h !== BH || S !== was) { BW = w; BH = h; col.size(w, h, S); light.size(w, h, S); }
@@ -303,6 +307,8 @@ export function startWater(sub: HTMLElement, view: View) {
   sub.addEventListener('lostpointercapture', abort);
   let px = -1e4, py = -1e4;
   addEventListener('pointermove', e => { px = e.clientX / S; py = e.clientY / S; }, { passive: true });
+  // A lifted finger is gone, so the fish stop avoiding it. A mouse stays where it is.
+  for (const type of ['pointerup', 'pointercancel'] as const) addEventListener(type, e => { if (e.pointerType !== 'mouse') px = py = -1e4; }, { passive: true });
 
   // Docking is the end of the dive: silt kicks up off the deck, the scene
   // takes a small decaying thump, the berth lamp lights, and the email

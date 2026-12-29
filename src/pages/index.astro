@@ -122,5 +122,22 @@ const pitch = p.pitch.split(new RegExp(`(${Object.keys(logos).join('|')})`)).map
     </Zone>
   </main>
   <script src="../scripts/dive.ts"></script>
+  {/* Deferred scripts run in page order, so a slow analytics reply cannot hold up the dive. */}
+  {import.meta.env.PROD && (
+    <>
+      <script
+        is:inline
+        defer
+        src="/stats/script.js"
+        data-website-id="9e544862-49ed-4ab9-abd0-61e976e2db73"
+        data-domains="amahi.dev"
+        data-performance="true"
+        data-do-not-track="true"
+        data-exclude-search="true"
+        data-exclude-hash="true"
+      ></script>
+      <script is:inline defer src="/replay.js"></script>
+    </>
+  )}
 </body>
 </html>

@@ -11,7 +11,8 @@ const sides = [-1, 1];
 
 class Pen {
   readonly pixels: Uint32Array;
-  constructor(readonly image: ImageData) { this.pixels = new Uint32Array(image.data.buffer); }
+  private readonly solid: Uint32Array;
+  constructor(readonly image: ImageData) { this.pixels = new Uint32Array(image.data.buffer); this.solid = this.pixels.slice(); }
   box(x: number, y: number, w: number, h: number, color: number) {
     const { width, height } = this.image;
     x = round(x); y = round(y); w = round(w); h = round(h);
@@ -34,7 +35,8 @@ class Pen {
   }
   /** Rings everything drawn so far with one pixel of color. */
   outline(color: number) {
-    const { width, height } = this.image, solid = this.pixels.slice();
+    const { width, height } = this.image, { solid } = this;
+    solid.set(this.pixels);
     for (let i = 0; i < solid.length; i++) {
       const x = i % width;
       if (!solid[i] && (x && solid[i - 1] || x < width - 1 && solid[i + 1] || solid[i - width] || i < width * (height - 1) && solid[i + width])) this.pixels[i] = color;

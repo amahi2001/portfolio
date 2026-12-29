@@ -80,24 +80,27 @@ export function puppet(canvas: HTMLCanvasElement, art: HTMLImageElement, name: k
     image = ctx.createImageData(w, h);
     out = new Uint32Array(image.data.buffer);
     out.set(source);
-    const weights: Float32Array[] = [];
-    for (const [i, [x, y, , , reach]] of rig.limbs.entries()) {
-      const { ax, ay, length } = ways[i], weight = new Float32Array(w * h);
-      for (let j = 0; j < weight.length; j++) {
-        const dx = j % w - PAD - x, dy = Math.floor(j / w) - PAD - y;
+    const count = rig.limbs.length, pull = new Float32Array(count), near: number[] = [], shares: number[] = [];
+    for (let j = 0; j < w * h; j++) {
+      const px = j % w - PAD, py = Math.floor(j / w) - PAD;
+      let sum = 0, most = 0;
+      for (let i = 0; i < count; i++) {
+        const [x, y, , , reach] = rig.limbs[i], { ax, ay, length } = ways[i], dx = px - x, dy = py - y;
         const along = clamp((dx * ax + dy * ay) / length, 0, 1.2), across = Math.abs(dy * ax - dx * ay);
         const side = clamp((reach * SQRT2 - across) / (reach * (SQRT2 - 1)));
-        weight[j] = along ** 1.6 * side * side * (3 - 2 * side);
+        // Most pixels are out of reach, and powers are slow.
+        pull[i] = along && side ? along ** 1.6 * side * side * (3 - 2 * side) : 0;
+        sum += pull[i];
+        most = Math.max(most, pull[i]);
       }
-      weights.push(weight);
+      // Where limbs overlap they share the pixel, so two swings never add up to a tear.
+      const share = Math.max(1, sum);
+      if (most / share <= .02) continue;
+      near.push(j);
+      for (let i = 0; i < count; i++) shares.push(pull[i] / share);
     }
-    // Where limbs overlap they share the pixel, so two swings never add up to a tear.
-    for (let j = 0; j < w * h; j++) {
-      const sum = weights.reduce((sum, weight) => sum + weight[j], 0);
-      if (sum > 1) for (const weight of weights) weight[j] /= sum;
-    }
-    moving = Int32Array.from(source.keys()).filter(j => weights.some(weight => weight[j] > .02));
-    pulls = Float32Array.from({ length: moving.length * weights.length }, (_, k) => weights[k % weights.length][moving[k / weights.length | 0]]);
+    moving = Int32Array.from(near);
+    pulls = Float32Array.from(shares);
   }
   return {
     tip: limb => tips[limb],
