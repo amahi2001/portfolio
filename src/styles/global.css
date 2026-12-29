@@ -452,6 +452,7 @@ mark { background:none; color:var(--amber); }
 @media (width <= 47rem) { .berth { z-index:3; } }
 .fx { position:fixed; left:0; top:0; z-index:3; pointer-events:none; }
 .fx.light { mix-blend-mode:screen; }
+.minnow { will-change:transform; }
 /* Creatures light up when the sonar passes. */
 .creature,.berth img { transition:filter .5s; }
 .sonar-lit { filter:brightness(1.45) saturate(1.2); transition:filter .12s; }

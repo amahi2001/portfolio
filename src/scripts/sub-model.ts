@@ -85,5 +85,5 @@ export function buildSub(side: ArrayLike<number>, N: number, H: number) {
         p.put(Math.round((7 + t * .55 + th) * k), Math.round((58 + c * rad + s * t) * k), Math.round((s * rad - c * t) * k), t < -w * .35 ? pale : steel, CHROME);
     }
   }
-  return { hull: v.build(), prop: p.v.build(), centre: [cx, (N - 1) / 2, (H - 1) / 2] as C, shaft: [cx, 7 * k, H - 1 - 58 * k] as C };
+  return { hull: v.build(), prop: p.v.build(), centre: [cx, (N - 1) / 2, (H - 1) / 2] as C, shaft: [cx, 7 * k, H - 1 - 58 * k] as C, lamp: [cx, 82 * k, H - 1 - 7.6 * k] as C };
 }

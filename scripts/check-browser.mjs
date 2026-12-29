@@ -237,7 +237,9 @@ async function checkSub(page, touch) {
     }
   });
   if (tip) assert(Math.abs(tip - .66) < .02, `Career line ends at ${tip} of the screen`);
-  // The cursor moves the gaze, never the hull. Without one the sub faces the text.
+  // The fish follows the cursor and the sub watches it, but the hull keeps its lane. Without a cursor it faces the text.
+  await leave();
+  await turned(40, 70);
   if (!touch) {
     const at = await page.locator('.sub').boundingBox(), cx = at.x + at.width / 2, cy = at.y + at.height / 2;
     await page.mouse.move(20, cy);
@@ -247,12 +249,39 @@ async function checkSub(page, touch) {
     await page.mouse.move(cx + 60, cy);
     await turned(-70, -24);
     // Compare centres, since a ping squashes the hull in place.
+    await checkFish(page);
     const now = await page.locator('.sub').boundingBox();
     assert(Math.hypot(now.x + now.width / 2 - cx, now.y + now.height / 2 - cy) < 3, 'The sub left its lane to follow the cursor');
   }
   await leave();
   await turned(40, 70);
   await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+}
+
+// The fish arrives a moment after the cursor, the periscope lights up, and the fish leaves with the cursor.
+async function checkFish(page) {
+  const gap = (x, y) => page.locator('.minnow').evaluate((el, [x, y]) => {
+    const r = el.getBoundingClientRect();
+    return Math.hypot(r.x + r.width / 2 - x, r.y + r.height / 2 - y);
+  }, [x, y]);
+  const { width, height } = page.viewportSize(), x = width * .3, y = height * .75;
+  await page.mouse.move(width * .75, height * .3);
+  await page.waitForFunction(() => !document.querySelector('.minnow').hidden);
+  await page.waitForTimeout(1500);
+  await page.mouse.move(x, y);
+  assert(await gap(x, y) > 120, 'The fish jumps to the cursor');
+  const lit = page.waitForFunction(() => {
+    const sub = document.querySelector('.sub .solid'), { data } = sub.getContext('2d').getImageData(0, 0, sub.width, sub.height);
+    for (let i = 0; i < data.length; i += 4) if (data[i] === 0xff && data[i + 1] === 0xf8 && data[i + 2] === 0xd2) return true;
+  });
+  // It circles the cursor, and bolts when the light catches it.
+  for (const end = Date.now() + 5000; await gap(x, y) > 110;) {
+    assert(Date.now() < end, 'The fish lost the cursor');
+    await page.waitForTimeout(50);
+  }
+  await lit;
+  await page.evaluate(() => document.documentElement.dispatchEvent(new PointerEvent('pointerleave')));
+  await page.waitForFunction(() => document.querySelector('.minnow').hidden);
 }
 
 // Pixel cursors load, and links, text and the sub keep the shapes readers expect.

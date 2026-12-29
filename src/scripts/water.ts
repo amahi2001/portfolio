@@ -9,6 +9,7 @@ import { skyLight } from './sky.ts';
 import octopusArt from '../assets/octopus.webp?url';
 import { animate, puppet } from './puppet.ts';
 import { hush, sonar } from './sound.ts';
+import { minnow } from './fish.ts';
 import { sprite } from './wildlife.ts';
 import type { SolidSub } from './sub-3d.ts';
 import { $, $$, clamp, hex } from './util.ts';
@@ -34,6 +35,8 @@ const C = {
   ink: hex(0x07354b), gold: hex(0xf89454), violet: hex(0x948dff), iris: hex(0x6159b4),
 };
 const scale = (c: number, k: number) => (255 << 24 | (c >> 16 & 255) * k << 16 | (c >> 8 & 255) * k << 8 | (c & 255) * k) >>> 0;
+// The lamp is stronger near the surface, where it has daylight to beat.
+const BEAMS = [[.13, .24, .38], [.07, .13, .2]].map(b => b.map(k => scale(C.warm, k)));
 const SHAFTS = [.04, .08, .13].map(k => scale(C.lit, k));
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + .5) / 16);
 const bayer = (x: number, y: number) => BAYER[(y & 3) << 2 | x & 3];
@@ -198,6 +201,7 @@ export function startWater(sub: HTMLElement, view: View) {
     readyAt = t + .18;
     hush();
     rings = []; silt = []; flash = 0;
+    lampAt = -Infinity;
   }
 
   // Key phrases and lab lamps light up once, when comfortably in view.
@@ -351,25 +355,91 @@ export function startWater(sub: HTMLElement, view: View) {
     for (let i = 0; i < 16; i++) bubbles.push({ x0: x + rand(-10, 10), x, y: y + rand(2, 14), r: rand(.6, 2.4), vy: -rand(4, 14), ph: rand(0, TAU), wob: 1, top: y + 1 });
   }
 
+  // ── The minnow: it swims after the cursor, and the sub tries to hold it in its light ──
+  const fish = minnow(), aim = { x: 0, y: 0 };
+  let stirred = -Infinity, lampAt = -Infinity, held = 0, lamp = 0;
+  function chase(dt: number) {
+    const wl = waterline();
+    if (mouse && !fish.out) { fish.enter(px, Math.max(py, wl + 24), BW); aim.x = px; aim.y = py; }
+    if (!fish.out) return;
+    // With the cursor gone it leaves by the nearer side.
+    const to = mouse ? { x: px, y: py } : { x: fish.x < BW / 2 ? -60 : BW + 60, y: fish.y };
+    const force = fish.swim(dt, S, to, wl, behind(fish.x, fish.y));
+    if (force) plunge(fish.x, wl, clamp(force / 260, .3, 1));
+    if (!mouse && (fish.x < -24 || fish.x > BW + 24)) fish.hide();
+  }
+  // The light swings slower than the fish swims. When it does catch up, the fish bolts.
+  function hunt(dt: number, s: ReturnType<typeof box>) {
+    const lens = solid?.lens(), x = s.x + s.w * (.5 + (lens?.x ?? 0)), y = s.y + s.h / 2 + s.w * (lens?.y ?? 0);
+    const seen = !!lens && fish.out && mouse && !press && t - stirred < 5 && Math.hypot(fish.x - x, fish.y - y) > s.w * .7 && (fish.x - x) * facing > -s.w * .5;
+    if (!seen) lampAt = -Infinity;
+    else if (lampAt < 0) { lampAt = t; aim.x = x + facing * 50; aim.y = y + 20; held = 0; }
+    // It stutters once as it comes on.
+    const age = t - lampAt;
+    lamp = seen && !(age > .09 && age < .19) ? 1 : 0;
+    const k = 1 - Math.exp(-2.7 * dt);
+    aim.x += (fish.x - aim.x) * k; aim.y += (fish.y - aim.y) * k;
+    fish.lit = !!lamp && Math.hypot(fish.x - aim.x, fish.y - aim.y) < 8;
+    held = fish.lit ? held + dt : 0;
+    if (held > .4) {
+      held = 0;
+      for (let i = 0; i < 4; i++) fizz(fish.x + rand(-3, 3), fish.y + rand(-2, 2), rand(.7, 1.8), waterline());
+      fish.bolt(fish.x - x, fish.y - y);
+    }
+    return { x, y };
+  }
+  // A widening cone in flat bands, one row at a time, with a pool where it lands.
+  function drawBeam(x0: number, y0: number, x1: number, y1: number) {
+    const dx = x1 - x0, dy = y1 - y0, length = Math.hypot(dx, dy) + 10, ux = dx / (length - 10), uy = dy / (length - 10), spread = .13;
+    const beam = BEAMS[view.depth < 700 ? 0 : 1];
+    const far = 1.5 + length * spread, { pixels } = light;
+    const corners = [[x0 - uy * 1.5, y0 + ux * 1.5], [x0 + uy * 1.5, y0 - ux * 1.5], [x0 + ux * length + uy * far, y0 + uy * length - ux * far], [x0 + ux * length - uy * far, y0 + uy * length + ux * far]];
+    const ys = corners.map(c => c[1]), low = Math.min(BH - 1, Math.max(...ys));
+    for (let y = Math.max(0, Math.ceil(Math.min(...ys))); y <= low; y++) {
+      let a = Infinity, b = -Infinity;
+      for (let i = 0; i < 4; i++) {
+        const [ax, ay] = corners[i], [bx, by] = corners[(i + 1) % 4];
+        if (ay > y === by > y) continue;
+        const x = ax + (y - ay) / (by - ay) * (bx - ax);
+        a = Math.min(a, x); b = Math.max(b, x);
+      }
+      for (let x = Math.max(0, Math.ceil(a)); x <= Math.min(BW - 1, b); x++) {
+        const rx = x - x0, ry = y - y0, along = rx * ux + ry * uy, across = Math.abs(ry * ux - rx * uy) / (1.5 + along * spread);
+        // The end is round and breaks up over the last stretch.
+        const u = Math.hypot(rx, ry) / length;
+        if (u > 1 - bayer(x, y) * .16) continue;
+        pixels[y * BW + x] = beam[(across < .5 ? 1 : 0) + (u + bayer(x, y) * .3 < .6 ? 1 : 0)];
+      }
+    }
+    light.glow(x1, y1, 11, C.warm, .45);
+    light.glow(x0, y0, 7, C.warm, .7);
+  }
+
   // ── The cursor: it trails bubbles under water, splashes through the surface and drips above it ──
   let tail: { x: number; y: number; deep: number } | undefined, swum = 0, wet = 0;
   const fizz = (x: number, y: number, r: number, wl: number) => {
     if (bubbles.length < 90) bubbles.push({ x0: x, x, y, r, vy: -rand(2, 10), ph: rand(0, TAU), wob: .6, top: Math.max(wl + 1, y - rand(18, 52)), shy: true });
   };
+  // A faster crossing throws more water. The cap keeps scribbling across the surface cheap.
+  function plunge(x: number, wl: number, force: number) {
+    if (wl < 0 || wl > BH) return;
+    for (let i = 0; i < 4 + 10 * force && spray.length < 48; i++) {
+      const side = i % 2 ? 1 : -1;
+      spray.push({ x: x + side * rand(1, 4), y: 0, vx: side * rand(6, 14 + 30 * force), vy: -rand(24, 40 + 50 * force) });
+    }
+    pops.push({ x, y: wl + 1, r: 3 + 3 * force, k: 0 });
+  }
   function trail(dt: number, wl: number) {
     if (!mouse) { tail = undefined; return; }
     // The arrow's tail, a few pixels below and right of its point.
     const x = px + 10 / S, y = py + 22 / S, deep = y - wl, was = tail;
     tail = { x, y, deep };
+    if (!was || Math.abs(x - was.x) + Math.abs(y - was.y) > .5) stirred = t;
     if (!was) return;
     if (deep > 0 !== was.deep > 0 && wl > 0 && wl < BH) {
-      // A faster crossing throws more water. A cap keeps scribbling across the surface cheap.
-      const force = clamp(Math.abs(deep - was.deep) / dt / 350, .3, 1);
-      for (let i = 0; i < 4 + 10 * force && spray.length < 48; i++) {
-        const side = i % 2 ? 1 : -1;
-        spray.push({ x: x + side * rand(1, 4), y: 0, vx: side * rand(6, 14 + 30 * force), vy: -rand(24, 40 + 50 * force) });
-      }
-      pops.push({ x, y: wl + 1, r: 3 + 3 * force, k: 0 });
+      plunge(x, wl, clamp(Math.abs(deep - was.deep) / dt / 350, .3, 1));
+      // The fish leaps after a cursor that leaves the water.
+      if (deep < 0 && fish.y - wl < 80) fish.jump();
       if (deep > 0) for (let i = 0; i < 4; i++) fizz(x + rand(-5, 5), wl + rand(4, 12), rand(.8, 2.2), wl);
     }
     if (deep > 0) {
@@ -396,7 +466,7 @@ export function startWater(sub: HTMLElement, view: View) {
   // ── One frame: move everything, then draw it ──
   const snow = Array.from({ length: 170 }, () => ({ x: Math.random(), y: Math.random(), z: Math.random() < .3 ? 1 : Math.random() < .5 ? .6 : .35, seed: rand(0, 100), c: Math.floor(rand(0, 3)) }));
   const plankton = Array.from({ length: 30 }, () => ({ x: Math.random(), y: Math.random(), per: rand(1.8, 3.6), ph: Math.random(), seed: rand(0, 100) }));
-  let lastY = scrollY, vel = 0, due = 0, wasUnder: boolean | undefined;
+  let lens = { x: 0, y: 0 }, lastY = scrollY, vel = 0, due = 0, wasUnder: boolean | undefined;
 
   /** `dt` moves things and is capped, so a slow frame never makes them leap. `passed` is the real time since the last frame. */
   function step(dt: number, passed: number) {
@@ -420,8 +490,9 @@ export function startWater(sub: HTMLElement, view: View) {
     vel = vel * .9 + (y - lastY) / S * .1; lastY = y;
     const s = box(sub), wl = waterline();
     if (solid) facing = solid.pose(dt, view.launch(y), view.dock(y), view.root(y), vel,
-      mouse ? { x: (px - s.x - s.w / 2) / s.w, y: (py - s.y - s.h / 2) / s.w } : undefined);
+      fish.out && mouse ? { x: (fish.x - s.x - s.w / 2) / s.w, y: (fish.y - s.y - s.h / 2) / s.w } : undefined, lamp > 0);
     trail(dt, wl);
+    lens = hunt(dt, s);
     const prop = { x: s.x + s.w * (.5 - .44 * facing), y: s.y + s.h * .56 };
 
     // Bubbles: a steady trickle from the propeller, more when the sub moves.
@@ -672,6 +743,7 @@ export function startWater(sub: HTMLElement, view: View) {
       }
     }
 
+    if (lamp) drawBeam(lens.x, lens.y, aim.x, aim.y);
     // Lamps: the sub's porthole warms up with depth, the lure and the
     // station glow when in view.
     if (d > .05) light.glow(s.x + s.w * (.5 + .28 * facing), s.y + s.h * .5, s.w * .45 + 6 * d, C.glow, .18 * d);
@@ -751,7 +823,8 @@ export function startWater(sub: HTMLElement, view: View) {
     col.flush(); light.flush();
   }
 
-  const go = () => { if (!raf && on && !document.hidden) { t0 = performance.now(); raf = requestAnimationFrame(frame); } };
+  let swam = 0;
+  const go = () => { if (!raf && on && !document.hidden) { t0 = swam = performance.now(); raf = requestAnimationFrame(frame); } };
   function frame(now: number) {
     raf = 0;
     if (!on || document.hidden) return;
@@ -760,6 +833,10 @@ export function startWater(sub: HTMLElement, view: View) {
     const elapsed = now - t0;
     const idle = scrollY === lastY && Math.abs(vel) < .1 && !press &&
       !rings.length && !locks.length && !silt.length && t - launched > 1.3 && !effects.size && t - hailed > 3.1;
+    // The fish has its own small canvas, so it can move on every frame without redrawing this one.
+    if (mouse || fish.out) {
+      if (t - stirred < 1.5 || elapsed >= 32) { chase(Math.min(.05, (now - swam) / 1000)); swam = now; }
+    } else swam = now;
     if (idle && elapsed < 32) return;
     t0 = now;
     const hull = step(Math.min(.05, elapsed / 1000), elapsed / 1000);
