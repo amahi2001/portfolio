@@ -12,7 +12,8 @@ const PAD = 8;
 type Limb = [number, number, number, number, number];
 /** How far the tip swings across the limb, and stretches along it, in art pixels. */
 type Move = [swing: number, stretch: number];
-interface Rig { limbs: Limb[]; pose(t: number, hit: number, age: number): Move[]; lift?(t: number, hit: number): number }
+/** `solid` outlines a part that no limb may bend, such as a shell. */
+interface Rig { limbs: Limb[]; solid?: [x: number, y: number][]; pose(t: number, hit: number, age: number): Move[]; lift?(t: number, hit: number): number }
 
 // A quick stroke and a long glide, from 0 to 1 and back.
 const stroke = (phase: number) => (.5 + .5 * sin(phase + .6 * sin(phase))) ** 1.5;
@@ -21,6 +22,7 @@ export const RIGS = {
   // The front flippers row together and the hind one steers. A ping makes the head duck into the shell.
   turtle: {
     limbs: [[52, 47, 82, 80, 14], [41, 26, 60, 2, 12], [126, 46, 158, 62, 10], [42, 38, 2, 30, 14]],
+    solid: [[40, 26], [46, 20], [54, 17], [66, 12], [79, 10], [95, 10], [107, 13], [119, 20], [131, 29], [139, 35], [135, 42], [131, 45], [121, 50], [109, 57], [95, 61], [73, 61], [68, 52], [61, 49], [55, 43], [49, 36], [44, 31]],
     pose(t, hit) {
       const row = stroke(t * 1.7);
       return [[11 * row - 5, -4 * row], [7 - 12 * row, 0], [4 * sin(t * 1.7 - 1.2), 0], [2 * sin(t * .85), -10 * hit]];
@@ -70,6 +72,7 @@ export function puppet(canvas: HTMLCanvasElement, art: HTMLImageElement, name: k
   });
   const tips = rig.limbs.map(() => ({ x: 0, y: 0 }));
   let last = -1, ctx: CanvasRenderingContext2D, image: ImageData, out: Uint32Array, source: Uint32Array, w = 0, h = 0;
+  let solid = new Uint8Array();
   // The pixels that limbs move, and each limb's pull on them, worked out once.
   let moving = new Int32Array(), pulls = new Float32Array();
   function build() {
@@ -80,8 +83,18 @@ export function puppet(canvas: HTMLCanvasElement, art: HTMLImageElement, name: k
     image = ctx.createImageData(w, h);
     out = new Uint32Array(image.data.buffer);
     out.set(source);
+    solid = Uint8Array.from(source, (_, j) => {
+      const x = j % w - PAD, y = Math.floor(j / w) - PAD;
+      let inside = 0;
+      rig.solid?.forEach(([ax, ay], i, points) => {
+        const [bx, by] = points.at(i - 1)!;
+        if (ay > y !== by > y && x < ax + (bx - ax) * (y - ay) / (by - ay)) inside ^= 1;
+      });
+      return inside;
+    });
     const count = rig.limbs.length, pull = new Float32Array(count), near: number[] = [], shares: number[] = [];
     for (let j = 0; j < w * h; j++) {
+      if (solid[j]) continue;
       const px = j % w - PAD, py = Math.floor(j / w) - PAD;
       let sum = 0, most = 0;
       for (let i = 0; i < count; i++) {
@@ -123,7 +136,9 @@ export function puppet(canvas: HTMLCanvasElement, art: HTMLImageElement, name: k
         for (let i = 0; i < tips.length; i++, k++) { dx += tips[i].x * pulls[k]; dy += tips[i].y * pulls[k]; }
         // Adding a large whole number first makes the quick truncation round.
         const x = j % w - ((dx + 99.5 | 0) - 99), y = (j / w | 0) - ((dy + 99.5 | 0) - 99);
-        out[j] = x >= 0 && y >= 0 && x < w && y < h ? source[y * w + x] : 0;
+        const from = y * w + x;
+        // A limb beside a solid part must not smear a copy of it.
+        out[j] = x >= 0 && y >= 0 && x < w && y < h ? source[solid[from] ? j : from] : 0;
       }
       if (rig.lift) ctx.clearRect(0, 0, w, h);
       ctx.putImageData(image, 0, -lift);
