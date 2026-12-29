@@ -27,7 +27,7 @@ export const profile = {
   labIntro: 'My old gaming PC, rebuilt as a server. I declare every service below in one NixOS repository, so I can rebuild the whole machine from it.',
   labLink: 'View my NixOS server configuration',
   origin: 'New York Harbor, 40.67° N 74.04° W',
-  colophon: 'Built with Claude and a lot of arguing. Served from the box at the bottom of this page.',
+  colophon: 'Served from the box at the bottom of this page.',
 } as const;
 
 export const updatedText = new Date(profile.updated).toLocaleDateString('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
