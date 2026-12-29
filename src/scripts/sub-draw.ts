@@ -1,7 +1,7 @@
 // Draws the solid sub at any heading, on the same chunky grid as the harbor:
 // rendered at twice the size, averaged down, then held to a few flat colours.
 import type { buildSub } from './sub-model.ts';
-import { createStage, drawVolume, mul3, mulVec3, rotZXY } from './voxel.ts';
+import { createStage, drawVolume, LIFT, mul3, mulVec3, rotZXY, SQUASH } from './voxel.ts';
 const RAD = Math.PI / 180;
 
 // Hull, glass and steel, light to dark. The hull shares its oranges with the ferry.
@@ -24,18 +24,22 @@ function flat(r: number, g: number, b: number) {
 }
 
 /** The side view is twice as wide as the sub is drawn. */
-export function subRenderer({ hull, prop, centre: c, shaft: s }: ReturnType<typeof buildSub>) {
+export function subRenderer({ hull, prop, centre: c, shaft: s, lamp: l }: ReturnType<typeof buildSub>) {
   const size = Math.ceil(hull.size[1] / 2 * 1.22 / 2) * 2, big = size * 2;
   const still = createStage(big), stage = createStage(big), out = new Uint32Array(size * size);
   let M = rotZXY(0, 0, 0), posed = '';
-  /** Degrees. Turn -90 faces right, 0 faces you, 90 faces left. */
-  return { size, draw(turn: number, pitch: number, roll: number, spin: number) {
+  // Where the periscope's lens is, in drawn pixels.
+  const lens = { x: 0, y: 0 };
+  /** Degrees. Turn -90 faces right, 0 faces you, 90 faces left. `lamp` lights the lens. */
+  return { size, lens, draw(turn: number, pitch: number, roll: number, spin: number, lamp = false) {
     // At rest only the propeller moves, so the hull is drawn again only when it turns.
     const pose = [turn, pitch, roll].join();
     if (pose !== posed) {
       posed = pose; M = rotZXY(turn * RAD, pitch * RAD, roll * RAD);
       still.color.fill(0); still.depth.fill(-1e9);
       drawVolume(still, hull, M, mulVec3(M, -c[0], -c[1], -c[2]));
+      const at = mulVec3(M, l[0] - c[0], l[1] - c[1], l[2] - c[2]);
+      lens.x = (big / 2 + at[0]) / 2; lens.y = (big / 2 + at[1] * SQUASH - at[2] * LIFT) / 2;
     }
     stage.color.set(still.color); stage.depth.set(still.depth);
     const cs = Math.cos(spin * RAD), sn = Math.sin(spin * RAD), P = mul3(M, [cs, 0, sn, 0, 1, 0, -sn, 0, cs]);
@@ -50,6 +54,11 @@ export function subRenderer({ hull, prop, centre: c, shaft: s }: ReturnType<type
       }
       // Half covered is enough to count, which keeps the skids and the pipe.
       out[y * size + x] = n > 1 ? flat(Math.round(r / n), Math.round(g / n), Math.round(b / n)) : 0;
+    }
+    // Only glass lights up, so the lamp goes dark when it points away.
+    if (lamp) for (let y = Math.max(0, Math.floor(lens.y - 3)); y < lens.y + 3; y++) for (let x = Math.max(0, Math.floor(lens.x - 3)); x < lens.x + 3 && x < size; x++) {
+      const p = out[y * size + x];
+      if (p && (p >> 16 & 255) > (p & 255) + 40) out[y * size + x] = 0xffd2f8ff;
     }
     return out;
   } };

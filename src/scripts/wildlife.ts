@@ -9,7 +9,7 @@ const red = hex(0xbd3555), coral = hex(0xff724e), peach = hex(0xffb063);
 const night = hex(0x1d0c28);
 const sides = [-1, 1];
 
-class Pen {
+export class Pen {
   readonly pixels: Uint32Array;
   private readonly solid: Uint32Array;
   constructor(readonly image: ImageData) { this.pixels = new Uint32Array(image.data.buffer); this.solid = this.pixels.slice(); }

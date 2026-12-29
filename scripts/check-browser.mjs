@@ -92,7 +92,7 @@ async function withStyle(page, css, fn) {
 // Compares the opening text with the scenery behind it. Text shadows do not count.
 async function checkContrast(page) {
   const texts = await page.evaluate(async () => {
-    await Promise.all(document.getAnimations().filter(a => a instanceof CSSTransition).map(a => a.finished));
+    await Promise.allSettled(document.getAnimations().filter(a => a instanceof CSSTransition).map(a => a.finished));
     return [['.origin', 4.5], ['.lead', 3], ['.lead mark', 3], ['.pitch', 4.5]].map(([name, min]) => {
       const el = document.querySelector(name), range = document.createRange();
       range.selectNodeContents(el);
@@ -201,11 +201,14 @@ async function checkCanvas(page) {
 }
 
 // The solid sub faces right in the harbor, turns to the text below, and spins when dragged.
-async function checkSub(page) {
+async function checkSub(page, touch) {
   const turned = (from, to) => page.waitForFunction(([from, to]) => {
     const turn = Number(document.querySelector('.sub .solid')?.dataset.turn);
     return turn >= from && turn <= to;
   }, [from, to], { timeout: 15000 }); // The spin runs on page time, which slows with the frame rate.
+  // Without a cursor in the window the sub keeps its own heading.
+  const leave = () => page.evaluate(() => document.documentElement.dispatchEvent(new PointerEvent('pointerleave')));
+  await leave();
   await turned(-68, -68);
   const [still, solid] = await page.evaluate(() => ['.sub img', '.sub .solid'].map(s => {
     const { x, y, width, height } = document.querySelector(s).getBoundingClientRect();
@@ -218,8 +221,8 @@ async function checkSub(page) {
   assert.equal(await page.locator('.sub.pressed').count(), 1, 'Press should compress the hull');
   const recoiling = () => document.querySelector('.sub').getAnimations().some(a => !(a instanceof CSSAnimation || a instanceof CSSTransition));
   assert(!await page.evaluate(recoiling), 'Sonar fired before release');
-  await page.mouse.move(x - 60, y, { steps: 4 });
-  await turned(-180, -100);
+  await page.mouse.move(x - 120, y, { steps: 8 });
+  await turned(-220, -100);
   await page.mouse.up();
   assert(!await page.evaluate(recoiling), 'Drag fired sonar');
   assert.equal(await page.locator('.sub.pressed').count(), 0);
@@ -234,8 +237,115 @@ async function checkSub(page) {
     }
   });
   if (tip) assert(Math.abs(tip - .66) < .02, `Career line ends at ${tip} of the screen`);
+  // The fish follows the cursor and the sub watches it, but the hull keeps its lane. Without a cursor it faces the text.
+  await leave();
+  await turned(40, 70);
+  if (!touch) {
+    const at = await page.locator('.sub').boundingBox(), cx = at.x + at.width / 2, cy = at.y + at.height / 2;
+    await page.mouse.move(20, cy);
+    await turned(72, 92);
+    await page.mouse.move(cx, cy);
+    await turned(-8, 8);
+    await page.mouse.move(cx + 60, cy);
+    await turned(-70, -24);
+    // Compare centres with some slack: the hull bobs by an art pixel, and a ping squashes it in place.
+    await checkFish(page);
+    const now = await page.locator('.sub').boundingBox();
+    assert(Math.hypot(now.x + now.width / 2 - cx, now.y + now.height / 2 - cy) < 8, 'The sub left its lane to follow the cursor');
+  }
+  await leave();
+  if (touch) await checkEscort(page);
   await turned(40, 70);
   await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+}
+
+// The fish arrives a moment after the cursor, the periscope lights up, and the fish leaves with the cursor.
+async function checkFish(page) {
+  const gap = (x, y) => page.locator('.minnow').evaluate((el, [x, y]) => {
+    const r = el.getBoundingClientRect();
+    return Math.hypot(r.x + r.width / 2 - x, r.y + r.height / 2 - y);
+  }, [x, y]);
+  const { width, height } = page.viewportSize(), x = width * .3, y = height * .75;
+  await page.mouse.move(width * .75, height * .3);
+  await page.waitForFunction(() => !document.querySelector('.minnow').hidden);
+  await page.waitForTimeout(1500);
+  await page.mouse.move(x, y);
+  assert(await gap(x, y) > 120, 'The fish jumps to the cursor');
+  const lit = page.waitForFunction(() => {
+    const sub = document.querySelector('.sub .solid'), { data } = sub.getContext('2d').getImageData(0, 0, sub.width, sub.height);
+    for (let i = 0; i < data.length; i += 4) if (data[i] === 0xff && data[i + 1] === 0xf8 && data[i + 2] === 0xd2) return true;
+  });
+  // It circles the cursor, and bolts when the light catches it.
+  for (const end = Date.now() + 5000; await gap(x, y) > 110;) {
+    assert(Date.now() < end, 'The fish lost the cursor');
+    await page.waitForTimeout(50);
+  }
+  await lit;
+  await page.evaluate(() => document.documentElement.dispatchEvent(new PointerEvent('pointerleave')));
+  await page.waitForFunction(() => document.querySelector('.minnow').hidden);
+}
+
+// Without a mouse the fish keeps the sub company, comes to a tap on open water, then goes back.
+async function checkEscort(page) {
+  const within = (selector, reach) => page.waitForFunction(([selector, reach]) => {
+    const middle = el => { const r = el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; };
+    const fish = document.querySelector('.minnow'), [x, y] = middle(fish), [cx, cy] = middle(document.querySelector(selector));
+    return !fish.hidden && Math.hypot(x - cx, y - cy) < reach;
+  }, [selector, reach]);
+  await within('.sub', 90);
+  const role = page.locator('.timeline .role').first(), box = await role.boundingBox();
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  await within('.timeline .role', 70);
+  await within('.sub', 90);
+}
+
+// Pixel cursors load, and links, text and the sub keep the shapes readers expect.
+async function checkCursor(page, still) {
+  const issues = await page.evaluate(async () => {
+    if (!matchMedia('(pointer:fine)').matches) return [];
+    const issues = [];
+    for (const [selector, art, fallback] of [['h1', 'arrow', 'default'], ['.lead', 'text', 'text'], ['.button', 'link', 'pointer'], ['nav a', 'link', 'pointer'], ['.sub', 'grab', 'grab']]) {
+      const { cursor, pointerEvents } = getComputedStyle(document.querySelector(selector));
+      if (pointerEvents === 'none') continue;
+      const url = cursor.match(/url\("?([^")]+)/)?.[1];
+      if (!url?.includes('cursor-' + art) || !cursor.endsWith(fallback)) { issues.push(`${selector} shows ${cursor}`); continue; }
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      // Browsers may refuse anything over 32 CSS pixels.
+      if (img.width !== 64 || img.height !== 64) issues.push(art + ' is the wrong size');
+    }
+    return issues;
+  });
+  assert.deepEqual(issues, []);
+  if (still) return;
+  // Counts bright spray above the waterline and bubbles below it, around the crossing.
+  const { x, sea } = await page.evaluate(() => {
+    const art = document.querySelector('.surface .landscape');
+    return { x: innerWidth * .52, sea: art.getBoundingClientRect().top + art.offsetHeight * .47 };
+  });
+  const drawn = () => page.evaluate(([x, sea]) => {
+    const canvas = document.querySelector('.fx.color'), k = canvas.width / canvas.getBoundingClientRect().width;
+    const count = (top, height) => {
+      const { data } = canvas.getContext('2d').getImageData((x - 40) * k, top * k, 80 * k, height * k);
+      let n = 0;
+      for (let i = 3; i < data.length; i += 4) n += data[i] === 255; // light is see-through
+      return n;
+    };
+    return { above: count(sea - 60, 54), below: count(sea + 12, 100) };
+  }, [x, sea]);
+  await page.mouse.move(x, sea - 80);
+  await page.waitForTimeout(200);
+  const dry = await drawn();
+  let most = { above: 0, below: 0 };
+  for (let i = 0; i < 24; i++) {
+    await page.mouse.move(x, sea + (i % 8 < 4 ? 1 : -1) * 20 * (i % 4 + 1));
+    await page.waitForTimeout(40);
+    const now = await drawn();
+    most = { above: Math.max(most.above, now.above), below: Math.max(most.below, now.below) };
+  }
+  assert(most.above > dry.above + 6, 'The cursor does not splash');
+  assert(most.below > dry.below + 6, 'The cursor leaves no bubbles');
 }
 
 // The lamp must light the hull after a jump, which fires a single scroll event.
@@ -314,6 +424,25 @@ async function checkLog(page, met) {
   assert.equal(log.slots, met.length);
   assert(log.hidden.length === 6 - met.length && log.hidden.every(name => name === '???'), 'The log gives away a name');
   assert.equal(log.says, `${met.length} of 6 met. ` + (met.length === 6 ? 'The crab is impressed.' : 'Someone is still hiding.'));
+}
+
+// Chromium redraws the whole window on every frame for a blended layer, or for a tilted one outside a parent with a filter.
+async function checkLayers(page) {
+  assert.deepEqual(await page.evaluate(async () => {
+    const found = new Set();
+    for (const top of [innerHeight * .4, document.querySelector('.twilight').offsetTop + innerHeight * .6, document.documentElement.scrollHeight - innerHeight * 1.3]) {
+      scrollTo({ top, behavior: 'instant' });
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      for (const el of document.body.querySelectorAll('*')) {
+        const { mixBlendMode, transform, rotate } = getComputedStyle(el);
+        const contained = () => { for (let up = el.parentElement; up; up = up.parentElement) if (getComputedStyle(up).willChange === 'filter') return true; };
+        if (mixBlendMode !== 'normal') found.add('blend ' + el.className);
+        if ((rotate !== 'none' || transform !== 'none' && Math.abs(new DOMMatrix(transform).b) > .001) && !contained()) found.add('tilt ' + el.className);
+      }
+    }
+    scrollTo({ top: 0, behavior: 'instant' });
+    return [...found];
+  }), []);
 }
 
 // A ping by hand frames the results on screen and sounds. The sub's own pings do neither.
@@ -597,16 +726,17 @@ async function checkPage(browser, width, height, sky, mode = '') {
     await page.waitForFunction(sky => (document.documentElement.dataset.sky || 'dusk') === sky, sky);
     await page.locator('.traveler').evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
     await checkContrast(page);
+    if (width >= 768 || mode === 'reduce') await checkCursor(page, mode === 'reduce');
     if (mode !== 'reduce') await checkFerry(page, width < 768);
     if (mode === 'reduce') assert(await page.evaluate(amber), 'Key phrases need no motion');
     else {
       await checkMarks(page);
-      await checkSub(page);
+      await checkSub(page, width < 768);
       if (sky === 'night' && !mode) { await checkReactions(page, width < 768); await checkAscent(page); }
     }
     if (sky === 'night' && width >= 1280) { await checkMoon(page); await checkCanvas(page); await checkConsole(page); }
     if (mode === 'fallback') await checkLamp(page);
-    if (!mode && width >= 768) await checkFlakes(page);
+    if (!mode && width >= 768) { await checkFlakes(page); await checkLayers(page); }
     await page.evaluate(async () => {
       scrollTo({ top: 0, behavior: 'instant' });
       // The lamp check can end on the deck, so let the page notice the sub has left.

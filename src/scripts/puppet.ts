@@ -7,6 +7,8 @@ const { sin, round, PI, SQRT2 } = Math;
 export const BEAT = 10;
 /** Room around the painting for a limb to swing into, in art pixels. */
 const PAD = 8;
+/** Preparing an animal takes 5 to 20 ms, longer than a frame. This is how many ms of it each frame takes on. */
+const SLICE = 1.5;
 
 /** Joint x and y, tip x and y, and how far the limb reaches either side of that line. */
 type Limb = [number, number, number, number, number];
@@ -59,7 +61,8 @@ export const RIGS = {
 } satisfies Record<string, Rig>;
 
 export interface Puppet {
-  paint(t: number, age: number): void;
+  /** Prepares the animal a little at a time, then draws it. False until there is something to show. */
+  paint(t: number, age: number): boolean;
   /** Where a limb's tip is, in art pixels from where it was painted. */
   tip(limb: number): { x: number; y: number };
 }
@@ -71,11 +74,11 @@ export function puppet(canvas: HTMLCanvasElement, art: HTMLImageElement, name: k
     return { length, ax: (tx - x) / length, ay: (ty - y) / length };
   });
   const tips = rig.limbs.map(() => ({ x: 0, y: 0 }));
-  let last = -1, ctx: CanvasRenderingContext2D, image: ImageData, out: Uint32Array, source: Uint32Array, w = 0, h = 0;
+  let last = -1, job: Iterator<void> | undefined, decoded = false, ready = false, ctx: CanvasRenderingContext2D, image: ImageData, out: Uint32Array, source: Uint32Array, w = 0, h = 0;
   let solid = new Uint8Array();
   // The pixels that limbs move, and each limb's pull on them, worked out once.
   let moving = new Int32Array(), pulls = new Float32Array();
-  function build() {
+  function* build() {
     w = canvas.width = art.naturalWidth + PAD * 2; h = canvas.height = art.naturalHeight + PAD * 2;
     ctx = canvas.getContext('2d', { willReadFrequently: true })!;
     ctx.drawImage(art, PAD, PAD);
@@ -83,17 +86,19 @@ export function puppet(canvas: HTMLCanvasElement, art: HTMLImageElement, name: k
     image = ctx.createImageData(w, h);
     out = new Uint32Array(image.data.buffer);
     out.set(source);
-    solid = Uint8Array.from(source, (_, j) => {
+    solid = new Uint8Array(source.length);
+    yield;
+    for (let j = 0; rig.solid && j < w * h; j++) {
+      if (j % w === 0) yield;
       const x = j % w - PAD, y = Math.floor(j / w) - PAD;
-      let inside = 0;
-      rig.solid?.forEach(([ax, ay], i, points) => {
+      rig.solid.forEach(([ax, ay], i, points) => {
         const [bx, by] = points.at(i - 1)!;
-        if (ay > y !== by > y && x < ax + (bx - ax) * (y - ay) / (by - ay)) inside ^= 1;
+        if (ay > y !== by > y && x < ax + (bx - ax) * (y - ay) / (by - ay)) solid[j] ^= 1;
       });
-      return inside;
-    });
+    }
     const count = rig.limbs.length, pull = new Float32Array(count), near: number[] = [], shares: number[] = [];
     for (let j = 0; j < w * h; j++) {
+      if (j % w === 0) yield;
       if (solid[j]) continue;
       const px = j % w - PAD, py = Math.floor(j / w) - PAD;
       let sum = 0, most = 0;
@@ -115,12 +120,21 @@ export function puppet(canvas: HTMLCanvasElement, art: HTMLImageElement, name: k
     moving = Int32Array.from(near);
     pulls = Float32Array.from(shares);
   }
+  function prepare() {
+    if (!art.complete || !art.naturalWidth) return;
+    if (!job) {
+      job = build();
+      // Drawing an image that is not decoded yet would decode it on this thread.
+      art.decode().catch(() => {}).then(() => { decoded = true; });
+    }
+    for (const end = performance.now() + SLICE; decoded && !ready && performance.now() < end;) ready = !!job.next().done;
+  }
   return {
     tip: limb => tips[limb],
     paint(t, age) {
+      if (!ready) prepare();
       const frame = Math.floor(t * BEAT);
-      if (frame === last || !art.complete || !art.naturalWidth) return;
-      if (!w) build();
+      if (!ready || frame === last) return ready;
       last = frame;
       // An animal that was never pinged has an endless age.
       age = Math.min(age, 1.4);
@@ -142,6 +156,7 @@ export function puppet(canvas: HTMLCanvasElement, art: HTMLImageElement, name: k
       }
       if (rig.lift) ctx.clearRect(0, 0, w, h);
       ctx.putImageData(image, 0, -lift);
+      return true;
     },
   };
 }
@@ -157,8 +172,9 @@ export function animate(animal: HTMLElement, name: keyof typeof RIGS): Puppet {
   return {
     tip: body.tip,
     paint(t, age) {
-      body.paint(t, age);
-      if (!canvas.isConnected && art.complete && art.naturalWidth) { animal.append(canvas); animal.classList.add('is-live'); }
+      const shown = body.paint(t, age);
+      if (shown && !canvas.isConnected) { animal.append(canvas); animal.classList.add('is-live'); }
+      return shown;
     },
   };
 }

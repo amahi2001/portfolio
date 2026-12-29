@@ -6,7 +6,7 @@ export type Mat3 = [number, number, number, number, number, number, number, numb
 /** A lamp ignores the light. */
 export const SATIN = 1, CHROME = 2, GLASS = 3, LAMP = 4;
 
-const SQUASH = .3, LIFT = Math.sqrt(1 - SQUASH * SQUASH);
+export const SQUASH = .3, LIFT = Math.sqrt(1 - SQUASH * SQUASH);
 const unit = (v: Vec3): Vec3 => { const n = Math.hypot(...v); return [v[0] / n, v[1] / n, v[2] / n]; };
 const LIGHT = unit([-.35, -.5, .8]), HALF = unit([LIGHT[0], LIGHT[1] + LIFT, LIGHT[2] + SQUASH]);
 

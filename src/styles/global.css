@@ -34,6 +34,22 @@
   --dock-left:calc(95vw - var(--dock-size));
   --dock-floor:78dvh;
 }
+/* Pixel cursors, drawn by scripts/cursors.py. The browser moves them, so they never lag behind the page.
+   Without them each rule falls back to the system cursor, which stays for readers who ask for more contrast. */
+@supports (cursor:image-set(url(x) 2x) 0 0,auto) {
+  @media (pointer:fine) {
+    :root {
+      --arrow:image-set(url("../assets/cursor-arrow.png") 2x) 1 1,default;
+      --point:image-set(url("../assets/cursor-link.png") 2x) 12 1,pointer;
+      --caret:image-set(url("../assets/cursor-text.png") 2x) 13 15,text;
+      --grab:image-set(url("../assets/cursor-grab.png") 2x) 16 16,grab;
+      --hold:image-set(url("../assets/cursor-hold.png") 2x) 16 16,grabbing;
+    }
+  }
+  @media (prefers-contrast:more),(forced-colors:active) {
+    :root { --arrow:initial; --point:initial; --caret:initial; --grab:initial; --hold:initial; }
+  }
+}
 @media (width <= 47rem) {
   :root {
     --ruler-w:1.2rem;
@@ -49,7 +65,7 @@
 
 /* ── Base ─────────────────────────────────────────────────────────────── */
 * { box-sizing:border-box; }
-html { scroll-padding-top:4.6rem; timeline-scope:--launch-run, --dock-run, --at-work, --at-career, --at-server; background:var(--ink); -webkit-tap-highlight-color:#4de3ff33; }
+html { cursor:var(--arrow,auto); scroll-padding-top:4.6rem; timeline-scope:--launch-run, --dock-run, --at-work, --at-career, --at-server; background:var(--ink); -webkit-tap-highlight-color:#4de3ff33; }
 body { margin:0; color:var(--light); font:1.04rem/1.62 var(--sans); }
 h1,h2,h3,h4,p,dl,dd { margin:0; }
 h1,h2,h3,h4,dt { text-wrap:balance; }
@@ -60,7 +76,8 @@ h1 { font-size:clamp(4rem,8.5vw,8.8rem); }
 h2 { font-size:clamp(3rem,5.3vw,5.5rem); max-width:15ch; }
 h3 { font-size:clamp(1.55rem,2.6vw,2.4rem); line-height:1.12; }
 a { color:inherit; text-underline-offset:.25em; }
-a,button { touch-action:manipulation; }
+p,dd { cursor:var(--caret,auto); }
+a,button { touch-action:manipulation; cursor:var(--point,pointer); }
 a:focus-visible,button:focus-visible { outline:3px solid var(--amber); outline-offset:4px; }
 /* Inline links share one look: seafoam, underlined. Amber is for numbers and the main buttons. */
 main a:not(.button) { color:var(--seafoam); text-decoration-color:#a7f8dc80; }
@@ -104,10 +121,10 @@ nav a[aria-current]::after { opacity:1; }
 /* The pause and the sonar ping. Both need JS and motion. */
 .controls { display:inline-flex; align-items:center; gap:.35rem; margin-left:clamp(.2rem,1vw,.8rem); }
 .controls button { display:none; align-items:center; justify-content:center; gap:.4rem; min-width:44px; min-height:44px; padding:.25rem .5rem; font:1.15rem/1 var(--hud); color:var(--seafoam);
-  background:transparent; border:1px solid #4de3ff55; cursor:pointer; transition:border-color .15s ease, color .15s ease, scale .12s var(--ease-out); }
+  background:transparent; border:1px solid #4de3ff55; transition:border-color .15s ease, color .15s ease, scale .12s var(--ease-out); }
 .controls button:enabled:hover { border-color:var(--seafoam); color:var(--light); }
 .controls button:active { scale:.97; }
-.controls button:disabled { opacity:.45; cursor:default; }
+.controls button:disabled { opacity:.45; cursor:var(--arrow,default); }
 .ping kbd { font:inherit; padding:0 .3em; border:1px solid currentColor; }
 .ping kbd,.word { letter-spacing:.12em; text-transform:uppercase; }
 @media (prefers-reduced-motion:no-preference) {
@@ -189,6 +206,10 @@ body::after { content:""; position:fixed; inset:0; z-index:10; pointer-events:no
 .creature.is-live img { visibility:hidden; }
 .puppet { position:absolute; height:auto; image-rendering:pixelated; }
 .oarfish,.octopus,.crab { position:absolute; pointer-events:none; image-rendering:pixelated; height:auto; }
+/* A tilted layer makes Chromium redraw the whole window on every frame, four times the work on a wide monitor.
+   Inside a parent with a filter, only the tilted part is drawn again. */
+.tilted,.traveler { will-change:filter; }
+.tilted { position:absolute; inset:0; z-index:2; }
 .oarfish,.octopus { z-index:2; translate:0 calc(-18svh * var(--swim)); transition:filter .4s; }
 .oarfish { width:min(35vw,36rem); left:3%; top:73%; rotate:-9deg; }
 /* Whole art pixels, the same size as the angler's beside it. */
@@ -434,7 +455,8 @@ mark { background:none; color:var(--amber); }
 .docking-range { position:absolute; right:0; bottom:0; height:62svh; width:1px; view-timeline-name:--dock-run; pointer-events:none; }
 @media (width <= 47rem) { .berth { z-index:3; } }
 .fx { position:fixed; left:0; top:0; z-index:3; pointer-events:none; }
-.fx.light { mix-blend-mode:screen; }
+.minnow { will-change:transform; }
+.minnow.faded { opacity:.3; }
 /* Creatures light up when the sonar passes. */
 .creature,.berth img { transition:filter .5s; }
 .sonar-lit { filter:brightness(1.45) saturate(1.2); transition:filter .12s; }
@@ -478,7 +500,7 @@ mark { background:none; color:var(--amber); }
 @media (width >= 96rem) and (height >= 64rem) { .ferry { --unit:4px; } }
 .ferry span { position:absolute; inset:auto 0 0; height:calc(var(--unit) * 21); image-rendering:pixelated;
   background:var(--ferry) calc(var(--unit) * -172) calc(var(--unit) * -144) / calc(var(--unit) * 512) auto no-repeat; }
-.ferry:enabled { cursor:pointer; }
+.ferry:disabled { cursor:inherit; }
 .ferry:enabled:is(:hover,:focus-visible,:active) span { filter:brightness(1.35) drop-shadow(0 0 6px #ffd08b80); }
 /* City lights: three sets of windows and a red beacon on the tallest spire. */
 /* Each set is a layer of its own, so it covers only the strip of the art with windows in it: rows 84 to 160 of 341.
@@ -633,14 +655,14 @@ mark { background:none; color:var(--amber); }
   .lit.c { animation:lit 29s -7s infinite; }
   .lit.beacon { animation:beacon 2.4s infinite; }
 
-  .js:not(.still) .sub { pointer-events:auto; cursor:grab; }
-  .js:not(.still) .crab { pointer-events:auto; cursor:pointer; }
+  .js:not(.still) .sub { pointer-events:auto; cursor:var(--grab,grab); }
+  .js:not(.still) .crab { pointer-events:auto; cursor:var(--point,pointer); }
   .js:not(.still) .sub::before { content:""; position:absolute; inset:-8px; }
   .js:not(.still) .sub > * { pointer-events:none; transition:transform .1s var(--ease-out); }
   .js:not(.still) .slot.met { animation:logged .5s var(--ease-out); }
   .js:not(.still) .contact-log.all p canvas { animation:hop .5s steps(4) 3; }
   .sub.pressed > * { transform:scale(.96,.92); }
-  .js:not(.still) .sub:active { cursor:grabbing; }
+  .js:not(.still) .sub:active { cursor:var(--hold,grabbing); }
 }
 @keyframes logged { from { background:var(--amber); scale:1.2; } }
 @keyframes hop { 50% { translate:0 -6px; } }
