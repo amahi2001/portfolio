@@ -148,19 +148,7 @@ async function checkFerry(page, touch) {
   const empty = await withStyle(page, only, () => page.screenshot({ clip }));
   const ferry = await withStyle(page, only + '.ferry span { visibility:visible !important; }', () => page.screenshot({ clip }));
   assert(!ferry.equals(empty), 'Ferry sprite missing');
-  // Exercise the horn without playing through the test machine’s speakers.
-  await page.evaluate(() => {
-    window.AudioContext = class extends AudioContext {
-      constructor() {
-        super();
-        const gain = this.createGain();
-        gain.gain.value = 0;
-        gain.connect(this.destination);
-        Object.defineProperty(this, 'destination', { value: gain });
-      }
-      createOscillator() { window.reeds = (window.reeds || 0) + 1; return super.createOscillator(); }
-    };
-  });
+  await page.evaluate(() => { window.reeds = 0; });
   if (touch) await ship.tap();
   else await ship.press('Enter');
   assert.equal(await page.evaluate(() => window.reeds), 2);
@@ -312,11 +300,86 @@ async function checkMarks(page) {
   await page.waitForFunction(amber);
 }
 
+// The log fills as animals are met, and the count beside the email button agrees with it.
+async function checkLog(page, met) {
+  const log = await page.evaluate(() => ({
+    slots: document.querySelectorAll('.slots .met').length,
+    names: [...document.querySelectorAll('.contact-log .met span')].map(el => el.textContent),
+    hidden: [...document.querySelectorAll('.contact-log .slot:not(.met) span')].map(el => el.textContent),
+    says: document.querySelector('.contact-log p').textContent,
+  }));
+  assert.equal(log.slots, met.length);
+  assert.deepEqual(log.names, met);
+  assert(log.hidden.length === 5 - met.length && log.hidden.every(name => name === '???'), 'The log gives away a name');
+  assert.equal(log.says, `${met.length} of 5 met. ` + (met.length === 5 ? 'The crab is impressed.' : 'Someone is still hiding.'));
+}
+
+// A ping by hand frames the results on screen and sounds. The sub's own pings do neither.
+async function checkProof(page) {
+  const frames = () => page.evaluate(() => {
+    const canvas = document.querySelector('.fx.color');
+    const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+    const catches = [...document.querySelectorAll('.catch')].filter(el => { const r = el.getBoundingClientRect(); return r.top > 80 && r.bottom < innerHeight - 20; });
+    const scale = canvas.width / canvas.getBoundingClientRect().width;
+    return catches.map(el => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const r = range.getBoundingClientRect(), x = Math.round(r.left * scale) - 3, y = Math.round(r.top * scale) - 1;
+      return [0, 1, 2, 3].every(i => { const p = (y * canvas.width + x + i) * 4; return data[p] === 0xff && data[p + 1] === 0xd0 && data[p + 2] === 0x8b; });
+    });
+  });
+  const before = await page.evaluate(() => { window.tracked = []; return window.reeds || 0; });
+  await page.locator('#work').evaluate(el => el.scrollIntoView({ behavior: 'instant' }));
+  await page.locator('.reef .creature.sonar-lit').waitFor();
+  assert(!(await frames()).includes(true), 'The automatic ping framed a result');
+  assert.equal(await page.evaluate(() => window.reeds || 0), before, 'The automatic ping made a sound');
+  await page.locator('.reef .creature.sonar-lit').waitFor({ state: 'detached' });
+  await page.keyboard.press('p');
+  // The ring needs a second to cross a wide screen, and the frames hold for longer than that.
+  let framed;
+  for (const deadline = Date.now() + 5000; Date.now() < deadline && !(framed?.length && framed.every(Boolean));) {
+    await page.waitForTimeout(100);
+    framed = await frames();
+  }
+  assert(framed.length && framed.every(Boolean), 'A ping missed a result');
+  assert(await page.evaluate(() => window.reeds) > before, 'The sonar is silent');
+  await page.waitForTimeout(400);
+  await page.keyboard.press('p');
+  assert.deepEqual(await page.evaluate(() => window.tracked), [['Sonar ping', { zone: 'Sunlit' }]], 'Count one ping per zone');
+  await page.waitForTimeout(1000);
+}
+
+// The console is fullest on laptops, so nothing in it may push into the page margin.
+async function checkConsole(page) {
+  const { width, height } = page.viewportSize();
+  for (const w of [1152, 1280, 1366, 1440, 1536, width]) {
+    await page.setViewportSize({ width: w, height });
+    const spill = await page.evaluate(() => {
+      const helm = document.querySelector('.helm'), rect = s => helm.querySelector(s).getBoundingClientRect();
+      const edge = innerWidth - parseFloat(getComputedStyle(helm).paddingRight);
+      return Math.max(rect('nav').right - edge, rect('.brand').right - rect('.instruments').left, rect('.instruments').right - rect('nav').left);
+    });
+    assert(spill < 1, `Console spills ${Math.round(spill)}px at ${w}`);
+  }
+}
+
 async function checkReactions(page, touch) {
   // Earlier checks have already scrolled through the dive. Start with fresh encounters.
   const atSurface = () => page.waitForFunction(() => document.querySelector('.sounder b').textContent === '0 m');
+  // The browser restores the scroll position on reload, which would meet animals early.
+  await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+  await atSurface();
   await page.reload();
   await page.evaluate(() => document.fonts.ready);
+  await page.locator('.sub.is-solid').waitFor();
+  await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+  await atSurface();
+  await checkLog(page, []);
+  await checkProof(page);
+  await checkLog(page, ['Turtle']);
+  await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+  await atSurface();
+  await page.reload();
   await page.locator('.sub.is-solid').waitFor();
   await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
   await atSurface();
@@ -358,6 +421,7 @@ async function checkReactions(page, touch) {
     await lit.waitFor({ state: 'detached' });
   }
   await page.locator('#server dt.locked').first().waitFor();
+  await checkLog(page, ['Turtle', 'Whale', 'Oarfish', 'Angler', 'Octopus']);
   assert.equal(await page.locator('.work-list dt.locked').count(), 0);
   await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
   await atSurface();
@@ -377,6 +441,22 @@ async function checkPage(browser, width, height, sky, mode = '') {
   const page = await browser.newPage({
     ...(width < 768 ? devices['iPhone 13'] : {}), viewport: { width, height },
     reducedMotion: mode === 'reduce' ? 'reduce' : 'no-preference', javaScriptEnabled: mode !== 'no-js',
+  });
+  // Exercise the horn and the sonar without playing through the test machine’s speakers.
+  await page.addInitScript(() => {
+    if (!window.AudioContext) return;
+    window.AudioContext = class extends AudioContext {
+      constructor() {
+        super();
+        const gain = this.createGain();
+        gain.gain.value = 0;
+        gain.connect(this.destination);
+        Object.defineProperty(this, 'destination', { value: gain });
+      }
+      createOscillator() { window.reeds = (window.reeds || 0) + 1; return super.createOscillator(); }
+    };
+    window.tracked = [];
+    window.umami = { track: (...event) => window.tracked.push(event) };
   });
   const errors = [];
   page.on('pageerror', err => errors.push(err.message));
@@ -434,7 +514,7 @@ async function checkPage(browser, width, height, sky, mode = '') {
       await checkSub(page);
       if (sky === 'night' && !mode) await checkReactions(page, width < 768);
     }
-    if (sky === 'night' && width >= 1280) { await checkMoon(page); await checkCanvas(page); }
+    if (sky === 'night' && width >= 1280) { await checkMoon(page); await checkCanvas(page); await checkConsole(page); }
     if (mode === 'fallback') await checkLamp(page);
     if (!mode && width >= 768) await checkFlakes(page);
     await page.evaluate(async () => {

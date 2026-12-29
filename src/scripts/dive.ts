@@ -3,6 +3,7 @@
 import abyss from '../assets/abyss.webp?url';
 import reef from '../assets/reef.webp?url';
 import twilight from '../assets/twilight.webp?url';
+import { contactLog } from './contacts.ts';
 import { horn, keepTime } from './sky.ts';
 import { $, $$, clamp } from './util.ts';
 import { startWater, type View } from './water.ts';
@@ -52,11 +53,30 @@ const ticks = [...zones.slice(1).map(z => z.from), MAX].map(m => {
   return { el, at: 0 };
 });
 
+declare global { interface Window { umami?: { track(event: string, data: Record<string, string>): void } } }
+const log = reduce ? undefined : contactLog(zones.flatMap(z => z.encounters.map(e => e.actor.dataset.animal!)));
+const counted = new Set<string>();
+let naming: ReturnType<typeof setTimeout>;
 const view: View = {
   depth: 0, max: MAX, atBottom: false,
   onScreen(el) {
     const y = scrollY;
     return zones.some(z => z.top < y + vh && z.top + z.height > y && z.el.contains(el));
+  },
+  meet(el) {
+    const name = el.dataset.animal!;
+    log?.(name);
+    // The console names the animal for a moment, then goes back to the zone.
+    nameOut.textContent = name;
+    clearTimeout(naming);
+    naming = setTimeout(() => { nameOut.textContent = zones[zone].name; }, 2400);
+  },
+  pinged() {
+    // Counted once per zone, so holding the key down is not a flood of events.
+    const { name } = zones[zone];
+    if (counted.has(name)) return;
+    counted.add(name);
+    window.umami?.track('Sonar ping', { zone: name });
   },
   launch: () => 0, dock: () => 0, root: () => 0,
 };
@@ -117,6 +137,7 @@ function update() {
     water?.aim(reached && previous < reached.at ? reached.actor : null);
   }
   if (now !== zone) {
+    clearTimeout(naming);
     nameOut.textContent = z.name;
     pips.forEach((p, i) => { p.classList.toggle('on', i < now); p.classList.toggle('here', i === now); });
     if (now > zone && zone >= 0) water?.pop(pips[now]);

@@ -6,6 +6,7 @@
 // Buffer, dithering and glow approach adapted from Sprite Fusion's
 // pixel-art-vfx (MIT, Copyright (c) 2026 Hugo Duprez; see /assets/licenses).
 import { skyLight } from './sky.ts';
+import { hush, sonar } from './sound.ts';
 import { sprite } from './wildlife.ts';
 import type { SolidSub } from './sub-3d.ts';
 import { $, $$, clamp, hex } from './util.ts';
@@ -16,6 +17,10 @@ export interface View {
   /** The last zone has reached the reading line. */
   atBottom: boolean;
   onScreen(el: HTMLElement): boolean;
+  /** The ring has reached an animal for the first time. */
+  meet(animal: HTMLElement): void;
+  /** The visitor sent a ping. */
+  pinged(): void;
   /** Scroll position in, progress from 0 to 1 out: leaving harbor, meeting the berth, the whole page. */
   launch(y: number): number; dock(y: number): number; root(y: number): number;
 }
@@ -32,6 +37,7 @@ const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v
 const bayer = (x: number, y: number) => BAYER[(y & 3) << 2 | x & 3];
 const TAU = Math.PI * 2;
 const EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)', EASE_BACK = 'cubic-bezier(0.34, 1.56, 0.64, 1)';
+const LOCK = 1.8; // seconds a result stays framed after the ring reaches it
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 const wrap = (v: number) => (v % 1 + 1) % 1;
 
@@ -71,10 +77,12 @@ export function startWater(sub: HTMLElement, view: View) {
   const marks = $$('mark'), facts = $$('.facts'), berth = $('.berth img'), dark = $('.dark');
   const turtle = $('.reef .creature'), whale = $('.twilight .creature'), angler = $('.abyss .creature');
   const oarfish = $<HTMLCanvasElement>('.oarfish'), dumbo = $<HTMLCanvasElement>('.dumbo'), crab = $<HTMLCanvasElement>('.crab');
-  const sights = [turtle, whale, angler, oarfish, dumbo, berth];
+  const animals = [turtle, whale, angler, oarfish, dumbo], sights = [...animals, berth];
+  // What a ping is for: each result with its subject, each employer and each lab service.
+  const proof = $$('.catch,.strip a,.timeline h3,#server dt');
   const swim = sprite(oarfish, 'oarfish'), flap = sprite(dumbo, 'dumbo'), wave = sprite(crab, 'crab');
   let S = 3, BW = 0, BH = 0, on = false, raf = 0, t = 0, t0 = 0;
-  const box = (el: HTMLElement) => { const r = el.getBoundingClientRect(); return { x: r.left / S, y: r.top / S, w: r.width / S, h: r.height / S, on: r.bottom > 0 && r.top < innerHeight }; };
+  const box = (el: HTMLElement | Range) => { const r = el.getBoundingClientRect(); return { x: r.left / S, y: r.top / S, w: r.width / S, h: r.height / S, on: r.bottom > 0 && r.top < innerHeight }; };
   const waterline = () => (innerHeight * .47 - scrollY) / S;
   let invite = matchMedia('(max-width: 64rem)').matches && !location.hash;
 
@@ -157,6 +165,7 @@ export function startWater(sub: HTMLElement, view: View) {
   const greeted = new Set<HTMLElement>();
   let target: HTMLElement | null = null, readyAt = 0;
   let hailed = -Infinity, mast = 0;
+  let locks: { range: Range; at: number }[] = [];
   let bubbles: Bubble[] = [], pops: { x: number; y: number; r: number; k: number }[] = [], rings: { x: number; y: number; r: number; k: number; speed: number }[] = [];
   let silt: { x: number; y: number; vx: number; vy: number; life: number; max: number; c: number; big: boolean }[] = [], spray: { x: number; y: number; vx: number; vy: number }[] = [];
   function cancel() {
@@ -170,6 +179,8 @@ export function startWater(sub: HTMLElement, view: View) {
     effects.clear();
     for (const el of hitAt.keys()) el.classList.remove('sonar-lit');
     hitAt.clear();
+    locks = [];
+    hush();
     rings = []; silt = []; flash = 0;
   }
 
@@ -206,20 +217,36 @@ export function startWater(sub: HTMLElement, view: View) {
     // Sonar shows the whole room for a moment, then the dark closes back in.
     if (view.atBottom) play(dark, [{ opacity: .2, offset: 0 }], { duration: 1600, easing: 'ease-in' });
     // Each creature lights when the ring front reaches it, nearest first.
+    const replies: { name: string; after: number }[] = [];
     for (const el of only ? [only] : sights) {
       const b = view.onScreen(el) && box(el);
       if (!b || !b.on || sinceHit(el) < .9) continue;
       const distance = el === angler ? away(lure(b)) : away(center(b)) - Math.min(b.w, b.h) * .3;
-      hitAt.set(el, t + delay(distance));
-      greeted.add(el);
+      const after = delay(distance);
+      hitAt.set(el, t + after);
+      replies.push({ name: el.dataset.animal ?? 'Crab', after });
     }
     // Automatic pings leave the reading column alone.
     if (only) return;
+    sonar(replies);
+    view.pinged();
+    const flare = (el: HTMLElement, after: number) => play(el, [{ color: '#f4fffb', textShadow: '0 0 14px #a7f8dc', offset: 0 }], { delay: after * 1000, duration: 900, easing: 'ease-out' });
     for (const el of marks) {
       const b = box(el);
       if (!b.on) continue;
       lock(el);
-      play(el, [{ color: '#f4fffb', textShadow: '0 0 14px #a7f8dc', offset: 0 }], { delay: delay(away(center(b))) * 1000, duration: 900, easing: 'ease-out' });
+      flare(el, delay(away(center(b))));
+    }
+    locks = [];
+    for (const el of proof) {
+      if (!box(el).on) continue;
+      // Measure the words, since some of these boxes fill their column.
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const after = delay(away(center(box(range))));
+      if (el.tagName === 'DT') lock(el);
+      flare($$('b', el)[0] ?? el, after);
+      locks.push({ range, at: t + after });
     }
   }
   $('.ping').addEventListener('click', () => ping());
@@ -309,7 +336,7 @@ export function startWater(sub: HTMLElement, view: View) {
     pass(dumbo, flap, 630);
     if (view.depth > 2650) {
       if (crab.hidden) crab.hidden = false;
-      wave(t, sinceHit(berth));
+      wave(t, sinceHit(berth), animals.every(el => greeted.has(el)));
     } else if (!crab.hidden) crab.hidden = true;
     // Let fast scrolling and chapter jumps pass through without queuing a series of pings.
     if (target && on) {
@@ -611,9 +638,26 @@ export function startWater(sub: HTMLElement, view: View) {
         continue;
       }
       if (t < hit) continue;
+      if (!greeted.has(el)) {
+        greeted.add(el);
+        if (el !== berth) view.meet(el);
+      }
       el.classList.toggle('sonar-lit', true);
       const b = box(el);
       light.glow(b.x + b.w / 2, b.y + b.h / 2, Math.max(b.w, b.h) * .6, C.rim, .3 * (1 - (t - hit) / .9));
+    }
+
+    // The sonar locks on: four corners close in on each result, hold, then fade.
+    locks = locks.filter(l => t < l.at + LOCK);
+    for (const { range, at } of locks) {
+      const age = t - at;
+      if (age < 0) continue;
+      const b = box(range), close = Math.round(6 * (1 - clamp(age / .18)) ** 2), gap = 3 + close, rise = 1 + close, arm = 4;
+      const left = Math.round(b.x) - gap, top = Math.round(b.y) - rise, right = Math.round(b.x + b.w) + gap - 1, low = Math.round(b.y + b.h) + rise - 1;
+      for (let i = 0; i < arm; i++) for (const [x, y] of [
+        [left + i, top], [left, top + i], [right - i, top], [right, top + i],
+        [left + i, low], [left, low - i], [right - i, low], [right, low - i],
+      ]) col.dot(x, y, C.warm, (LOCK - age) * 3);
     }
 
     // Sonar: a dithered ring with a trailing echo, sparks along the front.
@@ -640,7 +684,7 @@ export function startWater(sub: HTMLElement, view: View) {
     // Ambient pixels can idle at 30 Hz. Render every frame during scrolling and reactions.
     const elapsed = now - t0;
     const idle = scrollY === lastY && Math.abs(vel) < .1 && !press && !target &&
-      !rings.length && !spray.length && !silt.length && !effects.size && t - hailed > 3.1;
+      !rings.length && !locks.length && !spray.length && !silt.length && !effects.size && t - hailed > 3.1;
     if (idle && elapsed < 32) return;
     t0 = now;
     const hull = step(Math.min(.05, elapsed / 1000));

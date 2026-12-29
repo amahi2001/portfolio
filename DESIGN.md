@@ -26,7 +26,15 @@ The meter starts at zero and reaches 3,800 m at the bottom. Both the deck and hu
 
 The opening text sits on one dark console panel, so it reads under every sky. The catch comes in three parts: shipped agents, search at scale, then demos. Each agent opens with one figure and its unit, in the instrument face; the line beside it says how the agent works. The search deployments share one panel, where each number and its label form one link. A fact appears once: the opening makes the claim, the catch gives the figures, and Career adds only what the catch leaves out. Clients appear by sector, never by name. The ocean blends between zones behind the text. The dashed chronology belongs to Career, where each employer carries a small pixel-art mark. A lit line runs down the dashes as the reader scrolls, its amber tip two thirds of the way down the screen, and each job’s dot lights as the tip gets there; the text never waits for it. The same marks sit beside the employers’ names in the opening. The Lab introduction links to the server configuration. A glossary of services follows, and the contact links sit beside the berth. On phones the depth facts and zone pips are hidden, passing animals recede while text is on screen, and the intro column leaves room for the sub’s lane.
 
-The silver oarfish sends a wave down its dorsal fin at 810 m. At 2,750 m a Dumbo octopus folds its web and jets upward. On the approach to the Lab a helmeted crab scuttles left to clear the hull. Each touchdown shakes the deck and sends the crab into the air. The crab waves a claw in reply to the docking ping. These three creatures are drawn on a pixel grid in `wildlife.ts`.
+The silver oarfish sends a wave down its dorsal fin at 810 m. At 2,750 m a Dumbo octopus folds its web and jets upward. On the approach to the Lab a helmeted crab scuttles left to clear the hull. Each touchdown shakes the deck and sends the crab into the air. The crab waves a claw in reply to the docking ping. These three creatures are drawn on a pixel grid in `wildlife.ts`. The octopus follows the painted animals: a dark outline, broad patches of five deep colors, and the palest one kept for the light on its brow.
+
+## What a ping finds
+
+A ping sent by hand looks for evidence. As the ring passes, four amber corners close around each result with its subject, each employer and each Lab service on screen, and hold for under two seconds. The sub’s own pings leave the reading column alone.
+
+The console keeps a contact log with a slot for each of the five animals. A slot shows a question mark until the ring first reaches that animal, then its icon, and the zone name gives way to the animal’s name for a moment. The same log sits under the email button with names and a count, which is the only place phones show it. The dock crab keeps the score: it waves one claw at any landing and both once every animal has been met. The log lasts for the visit and starts again on reload.
+
+Pings sent by hand also sound (`sound.ts`): a soft tone, then an answer from each animal at the moment the ring reaches it. The turtle clicks, the whale calls, the oarfish chimes, the anglerfish growls, the octopus burbles and the crab snaps. Automatic pings are silent, and Pause cuts the sound.
 
 ## Sky, dark and the opening
 
