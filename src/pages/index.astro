@@ -28,6 +28,7 @@ const pitch = p.pitch.split(new RegExp(`(${Object.keys(logos).join('|')})`)).map
     <div class="instruments" aria-hidden="true">
       <span class="panel sounder"><small>Depth</small> <b></b></span>
       <span class="pips"><i data-zone="0"></i><i data-zone="1"></i><i data-zone="2"></i><i data-zone="3"></i><em class="zone-name">Harbor</em></span>
+      <span class="slots"></span>
     </div>
     <nav aria-label="Main">
       <a href="#work" data-umami-event="View work" data-umami-event-source="Menu">Work</a>
@@ -70,7 +71,7 @@ const pitch = p.pitch.split(new RegExp(`(${Object.keys(logos).join('|')})`)).map
 
     <div class="kelp-crossing" aria-hidden="true"><img src={kelp.src} alt="" width={kelp.width} height={kelp.height} loading="lazy" /></div>
 
-    <Zone cls="reef" id="reef-entry" depth="10 200" name="Sunlit" labelledby="work-title" creature={turtle} pingAt={40}
+    <Zone cls="reef" id="reef-entry" depth="10 200" name="Sunlit" labelledby="work-title" creature={turtle} animal="Turtle" pingAt={40}
       facts={['10 m · pressure has already doubled', 'red light is gone by ~15 m. the sub is yellow in theory only', '200 m · the sunlight zone ends']}>
       <div class="walk log" id="work">
         <p class="depth-tag">Sunlit zone&nbsp;· 0–&#8288;200&nbsp;m&nbsp;· Selected work</p>
@@ -79,7 +80,7 @@ const pitch = p.pitch.split(new RegExp(`(${Object.keys(logos).join('|')})`)).map
       </div>
     </Zone>
 
-    <Zone cls="twilight" depth="200 1000" name="Twilight" labelledby="career-title" creature={whale} pingAt={450}
+    <Zone cls="twilight" depth="200 1000" name="Twilight" labelledby="career-title" creature={whale} animal="Whale" pingAt={450}
       facts={['332 m · deepest scuba dive on record', 'most animals down here make their own light', '1,000 m · the midnight zone begins']}>
       <div class="walk log" id="career">
         <p class="depth-tag">Twilight zone&nbsp;· 200–&#8288;1,000&nbsp;m&nbsp;· Career</p>
@@ -92,7 +93,7 @@ const pitch = p.pitch.split(new RegExp(`(${Object.keys(logos).join('|')})`)).map
       </div>
     </Zone>
 
-    <Zone cls="abyss" depth="1000 3800" name="Midnight" labelledby="server-title" creature={angler} pingAt={1500}
+    <Zone cls="abyss" depth="1000 3800" name="Midnight" labelledby="server-title" creature={angler} animal="Angler" pingAt={1500}
       facts={['sperm whales hunt down to ~2,000 m', 'water here holds at about 2–\u20604\u00a0°C. good for servers', 'the Titanic rests at 3,800 m. so does this server, more comfortably']}>
       <div class="walk log" id="server">
         <p class="depth-tag">Midnight zone&nbsp;· 1,000–&#8288;3,800&nbsp;m&nbsp;· The lab</p>
@@ -103,6 +104,7 @@ const pitch = p.pitch.split(new RegExp(`(${Object.keys(logos).join('|')})`)).map
         <footer id="contact" class="contact">
           <h2 class="chroma">Say hello<span class="dot">.</span></h2>
           <div class="actions"><a class="button" href={`mailto:${p.email}`} data-umami-event="Email click">{p.email} <span aria-hidden="true">{arrow}</span></a></div>
+          <div class="contact-log" aria-hidden="true" hidden></div>
           <div class="footer-links">
             <a href={p.linkedin} target="_blank" rel="noopener" data-umami-event="LinkedIn click">LinkedIn <span aria-hidden="true">{arrow}</span></a>
             <a href={p.github} target="_blank" rel="noopener" data-umami-event="GitHub click">GitHub <span aria-hidden="true">{arrow}</span></a>
@@ -114,7 +116,7 @@ const pitch = p.pitch.split(new RegExp(`(${Object.keys(logos).join('|')})`)).map
         </footer>
       </div>
       <Fragment slot="after">
-        <div class="berth" aria-hidden="true"><img src={berth.src} alt="" width={berth.width} height={berth.height} loading="lazy" /><canvas class="crab" width="56" height="40" hidden></canvas></div>
+        <div class="berth" aria-hidden="true"><img src={berth.src} alt="" width={berth.width} height={berth.height} loading="lazy" data-animal="Crab" /><canvas class="crab" width="56" height="40" hidden></canvas></div>
         <div class="docking-range" aria-hidden="true"></div>
       </Fragment>
     </Zone>

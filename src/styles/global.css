@@ -114,10 +114,22 @@ nav a[aria-current]::after { opacity:1; }
   @media (width >= 64.01rem) { .js .ping { display:inline-flex; } }
 }
 /* Words show where the helm has room; elsewhere they stay for screen readers. */
-@media (width <= 85rem) { .word { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; } }
+@media (width <= 88rem) { .word { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; } }
 @media (width >= 72.01rem) { .js .zone-name { display:inline; } }
 @media (width <= 72rem) { .helm { gap:.6rem; } .helm nav { gap:.7rem; } .panel small { display:none; } }
 @media (width >= 47.01rem) { .js .pips { display:inline-flex; } }
+/* The contact log: a slot per animal here, and a named row beside the email button. */
+.slots { display:none; gap:2px; }
+.slot { display:grid; place-items:center; font:normal 1rem/1 var(--hud); color:#a7f8dc99; border:1px solid #4de3ff55; background:#0b2a3f; }
+.slot canvas,.contact-log p canvas { width:24px; height:18px; image-rendering:pixelated; }
+.slot:not(.met) canvas { opacity:.35; filter:brightness(0); }
+.slots .slot { width:26px; height:22px; }
+.slots .slot > * { grid-area:1 / 1; }
+.slots .slot:not(.met) canvas { visibility:hidden; }
+.slot.met { border-color:#ffd08b99; color:var(--amber); }
+@media (width >= 80rem) { .js .slots { display:inline-flex; } }
+/* Laptops give up the word Depth to make room. */
+@media (width >= 80rem) and (width <= 92rem) { .panel small { display:none; } }
 @media (width <= 47rem) {
   .helm { grid-template-columns:auto minmax(0,1fr) auto; min-height:3rem; gap:1rem .45rem; padding-inline:.7rem; }
   .brand { font-size:1.2rem; gap:.35rem; }
@@ -169,13 +181,16 @@ body::after { content:""; position:fixed; inset:0; z-index:10; pointer-events:no
 .marine-snow { position:absolute; inset:-12% 0; opacity:.46; background:url("../assets/plankton.png") 0 0 / 206px 260px; }
 .creature { position:absolute; z-index:1; display:block; width:max(var(--native),round(nearest,var(--size),var(--native))); height:auto; top:var(--top); left:var(--left); }
 .creature img { display:block; width:100%; height:auto; }
-.creature .joint { position:absolute; inset:0; visibility:hidden; }
-.oarfish,.dumbo,.crab { position:absolute; pointer-events:none; image-rendering:pixelated; height:auto; }
-.oarfish,.dumbo { z-index:2; translate:0 calc(-18svh * var(--swim)); transition:filter .4s; }
+/* With motion, puppet.ts draws the same painting over the still one. */
+.creature.is-live img { visibility:hidden; }
+.puppet { position:absolute; height:auto; image-rendering:pixelated; }
+.oarfish,.octopus,.crab { position:absolute; pointer-events:none; image-rendering:pixelated; height:auto; }
+.oarfish,.octopus { z-index:2; translate:0 calc(-18svh * var(--swim)); transition:filter .4s; }
 .oarfish { width:min(35vw,36rem); left:3%; top:73%; rotate:-9deg; }
-.dumbo { width:clamp(8rem,16vw,15.75rem); left:63%; top:52%; }
+/* Whole art pixels, the same size as the angler's beside it. */
+.octopus { width:max(128px,round(nearest,clamp(8rem,16vw,16rem),128px)); left:63%; top:52%; }
 .crab { width:21%; left:30%; bottom:33%; transform-origin:bottom; --motion:scuttle; --along:--dock-run; }
-.still :is(.oarfish,.dumbo,.crab) { visibility:hidden; }
+.still :is(.oarfish,.octopus,.crab) { visibility:hidden; }
 /* Foreground silhouettes: the closest layer, so it drifts fastest. */
 .fore { --fore-h:78; position:absolute; z-index:1; inset:auto 0 -10%; height:calc(var(--fore-h) * 1%); background:var(--fore) center bottom / max(round(up,100vw,480px),round(up,var(--fore-h) * 2svh,480px)) auto no-repeat; }
 /* Reading light: the reef dims while its chapter is being read and returns to full colour between chapters. */
@@ -213,9 +228,9 @@ body::after { content:""; position:fixed; inset:0; z-index:10; pointer-events:no
   .creature { --size:calc(var(--lane) - 1.8rem); --left:calc(100% - var(--size) - .4rem);
     --x0:5%; --x1:-9%; width:var(--size); opacity:var(--swim-alpha,.26); }
   .creature.sonar-lit { --swim-alpha:1; z-index:3; }
-  .oarfish,.dumbo { left:calc(100% - var(--lane) + 1.4rem); translate:0 calc(-9svh * var(--swim)); }
+  .oarfish,.octopus { left:calc(100% - var(--lane) + 1.4rem); translate:0 calc(-9svh * var(--swim)); }
   .oarfish { width:8.6rem; top:76%; margin-left:-1.9rem; rotate:-79deg; }
-  .dumbo { width:4.8rem; top:30%; }
+  .octopus { width:4.8rem; top:30%; }
   .zone:not(.surface) .ocean::before { z-index:2; background:linear-gradient(90deg,var(--shade) 58%,color-mix(in srgb,var(--shade) 45%,transparent)); }
 }
 
@@ -385,6 +400,14 @@ mark { background:none; color:var(--amber); }
 
 .contact { padding-top:clamp(4rem,13svh,9rem); }
 .contact h2 { font-size:clamp(2.5rem,4vw,4.7rem); }
+/* Fixed slots and no scroll anchoring: in Safari a name arriving could nudge the scroll and lift the hull off the deck. */
+.contact-log { overflow-anchor:none; contain:layout style; display:grid; grid-template-columns:repeat(auto-fill,4.6rem); gap:.4rem; margin-top:1.5rem; }
+.contact-log[hidden] { display:none; }
+.contact-log .slot { gap:.35rem; padding:.5rem .2rem .35rem; letter-spacing:.06em; }
+.contact-log p { grid-column:1 / -1; min-height:2.6em; display:flex; align-items:center; gap:.6rem; font:1.2rem/1.3 var(--hud); letter-spacing:.04em; color:var(--foam); }
+.contact-log.all p { color:var(--amber); }
+/* Phones end the dive with the email button off screen, so the log moves down beside the crab. */
+@media (width <= 47rem) { .contact { display:flex; flex-direction:column; } .contact-log { order:1; } }
 .contact .colophon { max-width:44ch; margin-top:1.5rem; font:.78rem/1.5 var(--mono); color:#cfeff0a6; }
 
 /* ── The sub, the kelp and the berth ──────────────────────────────────── */
@@ -417,6 +440,7 @@ mark { background:none; color:var(--amber); }
   .surface .landscape { --art-w:max(100vw,100svh * 1.5015); }
   .fore { background:var(--fore) center bottom / cover no-repeat; }
   .creature { width:var(--size); }
+  .octopus { width:clamp(8rem,16vw,16rem); }
   .kelp-crossing img { width:clamp(6rem,13vw,14rem); }
 }
 
@@ -601,37 +625,16 @@ mark { background:none; color:var(--amber); }
   .lit.beacon { animation:beacon 2.4s infinite; }
 
   .js:not(.still) .sub { pointer-events:auto; cursor:grab; }
+  .js:not(.still) .crab { pointer-events:auto; cursor:pointer; }
   .js:not(.still) .sub::before { content:""; position:absolute; inset:-8px; }
   .js:not(.still) .sub > * { pointer-events:none; transition:transform .1s var(--ease-out); }
+  .js:not(.still) .slot.met { animation:logged .5s var(--ease-out); }
+  .js:not(.still) .contact-log.all p canvas { animation:hop .5s steps(4) 3; }
   .sub.pressed > * { transform:scale(.96,.92); }
   .js:not(.still) .sub:active { cursor:grabbing; }
-
-  /* Split the same sprite at the neck or tail only during a sonar response.
-     Overlap the joint so it never opens a gap at the edge of the shell or flukes. */
-  .sonar-lit .joint { visibility:visible; }
-  .sonar-lit .joint + img { position:relative; }
-  .reef .sonar-lit .joint { clip-path:polygon(0 20%,21% 20%,21% 34%,29% 55%,0 55%); animation:tuck .48s steps(1); }
-  .reef .sonar-lit .joint + img { clip-path:polygon(0 0,100% 0,100% 100%,0 100%,0 55%,25% 55%,20% 34%,20% 20%,0 20%); }
-  .twilight .sonar-lit .joint { clip-path:inset(0 0 75% 0); transform-origin:82% 22%; animation:flick-tail .48s steps(1); }
-  .twilight .sonar-lit .joint + img { clip-path:inset(21% 0 0 0); }
 }
-@keyframes tuck {
-  0%,100% { transform:none; }
-  12.5%,75% { transform:translate(3.75%,2.44%); }
-  25% { transform:translate(8.75%,4.88%); }
-  62.5% { transform:translate(6.25%,3.66%); }
-  87.5% { transform:translate(1.875%,1.22%); }
-}
-@keyframes flick-tail {
-  0%,100% { transform:none; }
-  12.5% { transform:rotate(-9deg); }
-  25% { transform:rotate(8deg); }
-  37.5% { transform:rotate(22deg); }
-  50% { transform:rotate(16deg); }
-  62.5% { transform:rotate(6deg); }
-  75% { transform:rotate(-6deg); }
-  87.5% { transform:rotate(-3deg); }
-}
+@keyframes logged { from { background:var(--amber); scale:1.2; } }
+@keyframes hop { 50% { translate:0 -6px; } }
 @keyframes power-on { 0% { opacity:0; } 35% { opacity:.8; } 50% { opacity:.3; } 65%,100% { opacity:1; } }
 @keyframes flicker { 0%,93%,100% { opacity:1; } 94% { opacity:.82; } 96% { opacity:1; } 97% { opacity:.9; } }
 @keyframes surface-up { from { transform:translateY(2.5rem); } }

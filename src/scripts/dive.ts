@@ -1,8 +1,10 @@
 // The dive: depth instruments and a scroll fallback. sky.ts keeps the clock and water.ts draws the effects.
 // Everything here is decoration. The page reads the same without it.
 import abyss from '../assets/abyss.webp?url';
+import octopus from '../assets/octopus.webp?url';
 import reef from '../assets/reef.webp?url';
 import twilight from '../assets/twilight.webp?url';
+import { contactLog } from './contacts.ts';
 import { horn, keepTime } from './sky.ts';
 import { $, $$, clamp } from './util.ts';
 import { startWater, type View } from './water.ts';
@@ -36,8 +38,7 @@ if (!reduce) {
 
 const zones = $$('.zone').map(el => {
   const [from, to] = el.dataset.depth!.split(' ').map(Number);
-  const encounters = $$('[data-ping-at]', el).map(actor => ({ actor, at: Number(actor.dataset.pingAt) }));
-  return { el, scene: $('.ocean', el), name: el.dataset.name!, encounters, from, to, top: 0, height: 0 };
+  return { el, scene: $('.ocean', el), name: el.dataset.name!, from, to, top: 0, height: 0 };
 });
 const MAX = zones.at(-1)!.to;
 const depthOut = $('.sounder b').appendChild(new Text()), nameOut = $('.zone-name'), pips = $$('.pips i'), ruler = $('.ruler'), you = $('.you'), vignette = $('.vignette');
@@ -52,11 +53,30 @@ const ticks = [...zones.slice(1).map(z => z.from), MAX].map(m => {
   return { el, at: 0 };
 });
 
+declare global { interface Window { umami?: { track(event: string, data: Record<string, string>): void } } }
+const log = reduce ? undefined : contactLog($$('[data-animal]').map(el => el.dataset.animal!));
+const counted = new Set<string>();
+let naming: ReturnType<typeof setTimeout>;
 const view: View = {
   depth: 0, max: MAX, atBottom: false,
   onScreen(el) {
     const y = scrollY;
     return zones.some(z => z.top < y + vh && z.top + z.height > y && z.el.contains(el));
+  },
+  meet(el) {
+    const name = el.dataset.animal!;
+    log?.(name);
+    // The console names the animal for a moment, then goes back to the zone.
+    nameOut.textContent = name;
+    clearTimeout(naming);
+    naming = setTimeout(() => { nameOut.textContent = zones[zone].name; }, 2400);
+  },
+  pinged() {
+    // Counted once per zone, so holding the key down is not a flood of events.
+    const { name } = zones[zone];
+    if (counted.has(name)) return;
+    counted.add(name);
+    window.umami?.track('Sonar ping', { zone: name });
   },
   launch: () => 0, dock: () => 0, root: () => 0,
 };
@@ -98,7 +118,6 @@ const setP = (el: HTMLElement, p: number) => { const v = p.toFixed(4); if (lastP
 const launch = $('.launch'), approach = $('.dock-approach'), berth = $('.berth'), progress = $('.progress'), dark = $('.dark');
 
 let zone = -1, chapter: typeof chapters[number] | undefined, docked = false, lamp = '';
-let encounter: HTMLElement | undefined;
 function update() {
   const y = clamp(scrollY, 0, end), line = y + vh * .6;
   const now = Math.max(0, zones.findLastIndex(z => line >= z.top)), z = zones[now], next = zones[now + 1];
@@ -110,13 +129,8 @@ function update() {
   view.atBottom = !next;
   const depth = Math.round(view.depth);
   if (depth !== previous || zone < 0) depthOut.data = meters.format(depth) + ' m';
-  // Use the same whole metre the reader sees. A jump can skip entire zones.
-  const reached = z.encounters.findLast(e => depth >= e.at);
-  if (reached?.actor !== encounter) {
-    encounter = reached?.actor;
-    water?.aim(reached && previous < reached.at ? reached.actor : null);
-  }
   if (now !== zone) {
+    clearTimeout(naming);
     nameOut.textContent = z.name;
     pips.forEach((p, i) => { p.classList.toggle('on', i < now); p.classList.toggle('here', i === now); });
     if (now > zone && zone >= 0) water?.pop(pips[now]);
@@ -191,7 +205,7 @@ for (const z of zones) layout.observe(z.el);
 
 // Warm the deeper scenery when the dive starts. Readers who stay in the harbor can skip it.
 addEventListener('scroll', () => {
-  for (const src of [reef, twilight, abyss]) Object.assign(new Image(), { fetchPriority: 'low', src });
+  for (const src of [reef, twilight, abyss, octopus]) Object.assign(new Image(), { fetchPriority: 'low', src });
 }, { once: true, passive: true });
 
 console.log('%c amahi.dev %c you found the engine room. the sub, the sonar and this page: github.com/amahi2001/portfolio',

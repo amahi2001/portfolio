@@ -1,10 +1,12 @@
-// The moving parts are drawn on a small integer grid, including the curves.
+// The oarfish and the crab, drawn on a small integer grid, including the curves. puppet.ts moves the painted animals.
 // A frame depends only on the dive clock and the time since a sonar hit.
+import { BEAT } from './puppet.ts';
 import { clamp, hex } from './util.ts';
 
-const { sin, cos, round, PI } = Math;
+const { sin, round, PI } = Math;
 const ink = hex(0x081932), cream = hex(0xfff2c0), ice = hex(0xcafff6), glow = hex(0x57f2fb);
 const red = hex(0xbd3555), coral = hex(0xff724e), peach = hex(0xffb063);
+const night = hex(0x1d0c28);
 const sides = [-1, 1];
 
 class Pen {
@@ -29,6 +31,14 @@ class Pen {
   line(x: number, y: number, dx: number, dy: number, color: number, size = 1) {
     const n = Math.ceil(Math.max(1, Math.abs(dx), Math.abs(dy)));
     for (let j = 0; j <= n; j++) this.box(x + dx * j / n, y + dy * j / n, size, size, color);
+  }
+  /** Rings everything drawn so far with one pixel of color. */
+  outline(color: number) {
+    const { width, height } = this.image, solid = this.pixels.slice();
+    for (let i = 0; i < solid.length; i++) {
+      const x = i % width;
+      if (!solid[i] && (x && solid[i - 1] || x < width - 1 && solid[i + 1] || solid[i - width] || i < width * (height - 1) && solid[i + width])) this.pixels[i] = color;
+    }
   }
 }
 
@@ -73,85 +83,18 @@ function oarfish(p: Pen, t: number, age: number) {
   }
 }
 
-// A three-quarter view. The web contracts first and the tips of the arms follow.
-function dumbo(p: Pen, t: number, age: number) {
-  const rush = sin(PI * clamp(age / 1.6)) ** 2, beat = sin(t * 3 + rush * 4);
-  const y = round(46 + 2 * cos(t * 1.8) - 10 * rush);
-  const shade = hex(0x351e48), plum = hex(0x643064), rust = hex(0x963b50), rose = hex(0xc95457), apricot = hex(0xf8896c);
-  // Soft fins taper where they join the mantle.
-  function fin(x: number, dir: number, len: number) {
-    for (let i = 0; i < len; i++) {
-      const u = i / len, h = y - 7 - (14 + 12 * beat) * u - 5 * sin(u * PI);
-      const w = round(2 + 10 * sin(PI * u) ** .65);
-      p.box(x + dir * i, h - w, 1, w * 2, shade);
-      p.box(x + dir * i, h - w + 1, 1, w * 1.6, i % 4 ? rust : plum);
-      p.box(x + dir * i, h - w, 1, w * (1 - u * .6), rose);
-      p.box(x + dir * i, h - w, 1, 1, apricot);
-    }
-  }
-  fin(62, -1, 28);
-  // Each arm has a separate length, curl and phase. Two pairs trail behind the hood.
-  const tips = [[-45, 28], [-31, 49], [44, 27], [37, 48], [-54, 36], [-18, 61], [9, 63], [50, 36]];
-  for (let j = 0; j < tips.length; j++) {
-    const [dx, dy] = tips[j], back = j < 4, phase = t * 2.1 + j * 2.3;
-    for (let i = 0; i <= 48; i++) {
-      const u = i / 48, curl = u ** 3, a = u * 7 + sin(phase) * .9;
-      const x = 59 + dx * (.26 + .74 * u - .19 * rush) + 10 * curl * sin(a) + 4 * u * sin(phase - u * 4);
-      const h = y + 11 + u * (dy - 11 + rush * 11) - curl * 7 * cos(a);
-      const r = round(1 + 9 * (1 - u) ** 1.5);
-      p.oval(x, h, r + 1, r, shade);
-      p.oval(x, h - 1, r, r, back ? plum : rust);
-      if (!back) {
-        p.box(x - r * .5, h - r, r, 2, rose);
-        if (i % 4 === 0) p.oval(x + r - 1, h + r * .4, 1, 1, apricot);
-      }
-    }
-  }
-  // Pleats fan from the head to a scalloped, translucent edge.
-  for (let j = 0; j < 37; j++) {
-    const half = round(18 + j * (.73 - rush * .35));
-    for (let x = -half; x <= half; x++) {
-      const u = x / half, fold = cos(u * 15 + sin(t) * .55);
-      const edge = 35 - 11 * u * u + 3 * fold + 2 * sin(t * 3 + u * 5);
-      if (j > edge) continue;
-      const lit = fold - u * .44 + ((x * 3 + j * 5) & 3) * .12;
-      p.box(59 + x, y + 9 + j, 1, 1, edge - j < 1 ? apricot : lit > .96 ? rose : lit > .1 ? rust : lit > -.7 ? plum : shade);
-    }
-  }
-  // Mantle shaded in stepped bands, with mottling fixed to the skin.
-  const palette = [shade, plum, hex(0x853955), rust, hex(0xb74452), rose, hex(0xdf685c), apricot, hex(0xffb389)];
-  for (let j = -33; j <= 19; j++) {
-    const v = (j + 7) / 26, w = round((26 - v * 3) * Math.sqrt(1 - v * v));
-    for (let i = -w; i <= w; i++) {
-      const u = i / 29, z = Math.sqrt(Math.max(0, 1 - u * u - v * v));
-      const speck = (i * i * 7 + j * j * 13 + i * j * 5) & 31;
-      const tone = 2 + 3 * z - u * 2.9 - v * 3.6 + (speck === 1 ? 2 : speck < 5 ? -1.3 : 0);
-      p.box(64 - j * .35 + i, y + j, 1, 1, palette[clamp(round(tone), 0, 8)]);
-    }
-  }
-  fin(80, 1, 37);
-  // Hooded eye with a horizontal pupil and a broken rim of reflected light.
-  p.oval(47, y + 3, 10, 8, rust);
-  p.oval(46, y + 3, 8, 6, shade);
-  p.oval(45, y + 2, 6, 4, hex(0xe99a59));
-  p.oval(44, y + 2, 6, 2, ink);
-  p.box(42, y, 2, 1, cream);
-  p.line(38, y - 2, 8, -3, apricot, 2);
-  p.line(46, y - 5, 9, 2, rose, 2);
-  for (let i = 0; i < 8; i++) p.box(56 + i * 3, y + 5 + sin(i * 1.4) * 3, 2, 1, apricot);
-}
-
 // The dock crab has borrowed an old brass diving helmet for a shell.
-function crab(p: Pen, t: number, age: number) {
+// It waves one claw at the sub, and both at a visitor who has met every animal.
+function crab(p: Pen, t: number, age: number, cheer: boolean) {
   const salute = sin(PI * clamp(age / 1.7)), tick = sin(t * 3);
-  const x = 27 + round(3 * tick), y = 23 - round(salute * 2);
+  const x = 27 + round(3 * tick), y = 23 - round(salute * (cheer ? 5 : 2));
   for (const dir of sides) {
     for (let i = 0; i < 3; i++) {
       const knee = x + dir * (11 + i * 3), h = 31 - i * 2;
       p.line(x + dir * 7, y + 6, knee - x - dir * 7, h - y - 6, red, 2);
       p.line(knee, h, 3 * dir, 6 + i - round(sin(6 * t + i)), coral, 2);
     }
-    const lift = dir < 0 && age < 1.7 ? salute * (10 + 3 * sin(age * 14)) : 0;
+    const lift = (dir < 0 || cheer) && age < 1.7 ? salute * (10 + 3 * sin(age * 14)) : 0;
     const claw = x + dir * 18, cy = y - lift;
     p.line(x + dir * 9, y + 5, dir * 9, -4 - lift, red, 3);
     p.oval(claw, cy, 4, 4, coral);
@@ -170,17 +113,19 @@ function crab(p: Pen, t: number, age: number) {
   for (const dir of sides) p.box(x + dir * 3 - 1, y, 2, 3, salute > .2 ? cream : glow);
 }
 
-export function sprite(canvas: HTMLCanvasElement, kind: 'oarfish' | 'dumbo' | 'crab') {
+export function sprite(canvas: HTMLCanvasElement, kind: 'oarfish' | 'crab') {
   // Batch the thousands of small strokes into one upload per sprite frame.
-  const ctx = canvas.getContext('2d')!, paint = { oarfish, dumbo, crab }[kind];
+  const ctx = canvas.getContext('2d')!, paint = { oarfish, crab }[kind];
   const pen = new Pen(ctx.createImageData(canvas.width, canvas.height));
   let last = -1;
-  return (t: number, age: number) => {
-    const frame = Math.floor(t * 16);
+  return (t: number, age: number, cheer = false) => {
+    const frame = Math.floor(t * BEAT);
     if (frame === last) return;
     last = frame;
     pen.pixels.fill(0);
-    paint(pen, t, age);
+    paint(pen, t, age, cheer);
+    // The painted animals all have a dark edge.
+    pen.outline(night);
     ctx.putImageData(pen.image, 0, 0);
   };
 }
