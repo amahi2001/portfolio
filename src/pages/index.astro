@@ -80,7 +80,7 @@ const pitch = p.pitch.split(new RegExp(`(${Object.keys(logos).join('|')})`)).map
       </div>
     </Zone>
 
-    <Zone cls="twilight" depth="200 1000" name="Twilight" labelledby="career-title" creature={whale} animal="Whale" pingAt={450}
+    <Zone cls="twilight" depth="200 1000" name="Twilight" labelledby="career-title" creature={whale} animal="Whale" pingAt={400}
       facts={['332 m · deepest scuba dive on record', 'most animals down here make their own light', '1,000 m · the midnight zone begins']}>
       <div class="walk log" id="career">
         <p class="depth-tag">Twilight zone&nbsp;· 200–&#8288;1,000&nbsp;m&nbsp;· Career</p>
@@ -112,7 +112,6 @@ const pitch = p.pitch.split(new RegExp(`(${Object.keys(logos).join('|')})`)).map
             <a href="/llms.txt" target="_blank" rel="noopener">llms.txt</a>
           </div>
           <p class="colophon">{p.colophon} Updated <time datetime={p.updated}>{updatedText}</time>.</p>
-          <p class="colophon">I use Umami for analytics. On 15% of eligible visits, it records clicks, scrolling and pointer movement for up to five minutes. Text and inputs are masked. I keep replays for 30 days and respect Do Not Track.</p>
         </footer>
       </div>
       <Fragment slot="after">
