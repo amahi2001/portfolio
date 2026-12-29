@@ -2,7 +2,7 @@
 // Cut down from ply2d (MIT, Copyright (c) Daniel White; see /assets/licenses),
 // github.com/danielwh2/ply2d at ff25a42, to the one camera and the materials the sub needs.
 export type Vec3 = [number, number, number];
-export type Mat3 = [number, number, number, number, number, number, number, number, number];
+type Mat3 = [number, number, number, number, number, number, number, number, number];
 /** A lamp ignores the light. */
 export const SATIN = 1, CHROME = 2, GLASS = 3, LAMP = 4;
 
@@ -22,7 +22,7 @@ export function rotZXY(turn: number, pitch: number, roll: number): Mat3 {
 }
 
 /** Cells share a table of colours, materials and normals. Index zero is empty. */
-export interface Volume { size: Vec3; stride: Vec3; origin: number; cells: Uint16Array; paint: Uint32Array; normal: Int8Array; bounds: Int16Array[] }
+interface Volume { size: Vec3; stride: Vec3; origin: number; cells: Uint16Array; paint: Uint32Array; normal: Int8Array; bounds: Int16Array[] }
 // The two axes that span a slice across x, y or z.
 const ACROSS = [[1, 2], [0, 2], [0, 1]] as const;
 
@@ -83,7 +83,7 @@ export function createVolume(w: number, l: number, h: number) {
 
 /** A square buffer. Its centre is the origin of the scene. */
 export const createStage = (size: number) => ({ size, color: new Uint32Array(size * size), depth: new Float32Array(size * size) });
-export type Stage = ReturnType<typeof createStage>;
+type Stage = ReturnType<typeof createStage>;
 
 /** Draws the volume turned by M and moved by b, slice by slice along the axis that faces the camera most. */
 export function drawVolume({ size, color: out, depth: zs }: Stage, vol: Volume, M: Mat3, b: Vec3) {

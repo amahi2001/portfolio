@@ -65,6 +65,9 @@ assert.equal(profile.isPartOf['@id'], graph.find(n => n['@type'] === 'WebSite')[
 assert.equal(profile.mainEntity.name, 'Abrar Mahi');
 const role = profile.mainEntity.jobTitle + ' at ' + profile.mainEntity.worksFor.name;
 for (const source of [md, llms, html]) assert(source.includes(role), 'Current role mismatch');
+const [, org, job] = md.match(/^## Career$[^]*?^### (.+?), (.+?) \(/m);
+assert.equal(`${job} at ${org}`, role, 'The newest Career entry is not the current role');
+for (const [, figure] of html.match(/<p class="lead">.*?<\/p>/s)[0].matchAll(/<mark>([\d,]+\+)/g)) for (const source of [llms, html.match(/<meta name="description"[^>]*>/)[0]]) assert(source.includes(figure), 'Figures differ from the lead: ' + figure);
 // Structured data may only state what a visitor can read on the page.
 const text = html.slice(html.indexOf('<body')).replace(/<[^>]+>/g, ' ');
 const words = new Set(text.toLowerCase().match(/[a-z]+/g));
@@ -113,8 +116,11 @@ assert.match(html, /<script type="module" src="\/_astro\/[^"]+\.js"><\/script>/,
 assert.doesNotMatch(html, /<style[\s>]/, 'Inline <style> breaks the server CSP');
 assert.doesNotMatch(html + md + llms, /https?:\/\/(?:[\w.-]+\.amahi\.dev|localhost|127\.0\.0\.1)\b/i);
 assert.doesNotMatch(html, /\sstyle="/, 'Inline style attributes break the server CSP');
-assert.doesNotMatch(html, /<script(?![^>]*(?:type="application\/ld\+json"|src=))/, 'Inline scripts break the server CSP');
+assert.doesNotMatch(html, /<script(?![^>]*(?:type="application\/ld\+json"|src="\/(?!\/)))/, 'Inline scripts and other origins break the server CSP');
+assert.doesNotMatch(html, /<[^>]+\son\w+=/, 'Inline event handlers break the server CSP');
 assert.doesNotMatch(md, /undefined/);
+// sky.ts starts the ferry by the clock, so it has to know how long a round trip takes.
+assert.equal(2 * css.match(/crossing (\d+)s/)[1], +readFileSync('src/scripts/sky.ts', 'utf8').match(/1000 % (\d+)/)[1], 'The ferry would jump on reload');
 // Hashed files are cached for a year; the share card keeps its name because other sites link to it.
 assert(existsSync('out/assets/card.png'), 'card.png');
 assert.deepEqual(readdirSync('out/assets').sort(), ['card.png', 'licenses', 'mark.svg'], 'New art belongs in src/assets, where the build hashes it');

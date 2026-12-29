@@ -1,5 +1,6 @@
 ---
 // Copy with its `**key phrases**` marked. water.ts locks the sonar on to each one.
-const { text } = Astro.props as { text: string };
+interface Props { text: string }
+const { text } = Astro.props;
 ---
 {text.split('**').map((s, i) => i % 2 ? <mark>{s}</mark> : s)}

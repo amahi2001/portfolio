@@ -4,14 +4,16 @@ import abyss from '../assets/abyss.webp?url';
 import octopus from '../assets/octopus.webp?url';
 import reef from '../assets/reef.webp?url';
 import twilight from '../assets/twilight.webp?url';
-import { contactLog } from './contacts.ts';
+import { contactLog, type Animal } from './contacts.ts';
 import { horn, keepTime } from './sky.ts';
 import { $, $$, clamp } from './util.ts';
 import { startWater, type View } from './water.ts';
 
 const html = document.documentElement;
 html.classList.add('js');
-const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const calm = matchMedia('(prefers-reduced-motion: reduce)'), reduce = calm.matches;
+// The two versions of the page are set up differently, so a reader who changes the setting mid-visit gets a fresh start.
+calm.addEventListener('change', () => location.reload());
 const scrub = !reduce && !CSS.supports('animation-timeline: view()');
 html.classList.toggle('no-sdt', scrub);
 keepTime();
@@ -56,7 +58,7 @@ const ticks = [...zones.slice(1).map(z => z.from), MAX].map(m => {
 });
 
 declare global { interface Window { umami?: { track(event: string, data: Record<string, string>): void } } }
-const log = reduce ? undefined : contactLog($$('[data-animal]').map(el => el.dataset.animal!));
+const log = reduce ? undefined : contactLog($$('[data-animal]').map(el => el.dataset.animal as Animal));
 const counted = new Set<string>();
 let naming: ReturnType<typeof setTimeout>;
 const view: View = {
@@ -66,7 +68,7 @@ const view: View = {
     return zones.some(z => z.top < y + vh && z.top + z.height > y && z.el.contains(el));
   },
   meet(el) {
-    const name = el.dataset.animal!;
+    const name = el.dataset.animal as Animal;
     log?.(name);
     // The console names the animal for a moment, then goes back to the zone.
     nameOut.textContent = name;
@@ -163,7 +165,7 @@ function update() {
   }
   // The lamp rides with the hull, including the run in to the berth, so it is
   // measured after the hull has moved.
-  if (view.atBottom) {
+  if (view.atBottom && !reduce) {
     const r = sub.getBoundingClientRect(), o = dark.getBoundingClientRect();
     const x = Math.round(r.left + r.width * (.5 + .1 * (water?.facing() ?? 1)) - o.left) + 'px', y = Math.round(r.top + r.height * .5 - o.top) + 'px';
     if (x + y !== lamp) { lamp = x + y; dark.style.setProperty('--lx', x); dark.style.setProperty('--ly', y); }

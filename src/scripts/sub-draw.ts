@@ -18,6 +18,8 @@ function flat(r: number, g: number, b: number) {
   if (out === undefined) {
     const far = (p: number[]) => 2 * (p[0] - r) ** 2 + 4 * (p[1] - g) ** 2 + 3 * (p[2] - b) ** 2;
     const [pr, pg, pb] = PALETTE.reduce((a, p) => far(p) < far(a) ? p : a);
+    // Every new pose mixes new shades, so without a limit this would grow for the whole visit.
+    if (known.size >= 8192) known.clear();
     known.set(key, out = (255 << 24 | pb << 16 | pg << 8 | pr) >>> 0);
   }
   return out;

@@ -2,6 +2,7 @@
 // One depth band: sticky scenery (with its depth facts, so they share the
 // creature's viewport and can be kept clear of it) and the reading column.
 import type { ImageMetadata } from 'astro';
+import type { Animal } from '../scripts/contacts.ts';
 interface Props {
   cls: 'surface' | 'reef' | 'twilight' | 'abyss';
   id?: string;
@@ -9,7 +10,7 @@ interface Props {
   name: string;         // zone label in the instruments
   labelledby: string;
   creature?: ImageMetadata;
-  animal?: string;      // the creature's name in the contact log
+  animal?: Animal;      // the creature's name in the contact log
   pingAt?: number;      // automatic sonar depth in metres
   facts?: string[];
 }

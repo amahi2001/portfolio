@@ -2,12 +2,12 @@
 // Effects render into a small buffer on the same grid as the scenery, then
 // scale up with hard pixels. A colour pass holds bubbles, snow and plankton;
 // a light pass fills the gaps between them before it is shown. Fades and glows use
-// ordered (Bayer) dithering and stepped falloff instead of alpha and blur.
-// Buffer, dithering and glow approach adapted from Sprite Fusion's
-// pixel-art-vfx (MIT, Copyright (c) 2026 Hugo Duprez; see /assets/licenses).
+// ordered (Bayer) dithering and stepped falloff instead of alpha and blur (pixels.ts).
 import { skyLight } from './sky.ts';
+import type { Animal } from './contacts.ts';
 import octopusArt from '../assets/octopus.webp?url';
 import { animate, puppet } from './puppet.ts';
+import { bayer, Buffer, mix } from './pixels.ts';
 import { hush, sonar } from './sound.ts';
 import { minnow } from './fish.ts';
 import { sprite } from './wildlife.ts';
@@ -38,46 +38,11 @@ const scale = (c: number, k: number) => (255 << 24 | (c >> 16 & 255) * k << 16 |
 // The lamp is stronger near the surface, where it has daylight to beat.
 const BEAMS = [[.13, .24, .38], [.07, .13, .2]].map(b => b.map(k => scale(C.warm, k)));
 const SHAFTS = [.04, .08, .13].map(k => scale(C.lit, k));
-const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + .5) / 16);
-const bayer = (x: number, y: number) => BAYER[(y & 3) << 2 | x & 3];
 const TAU = Math.PI * 2;
 const EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)', EASE_BACK = 'cubic-bezier(0.34, 1.56, 0.64, 1)';
 const LOCK = 1.8; // seconds a result stays framed after the ring reaches it
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 const wrap = (v: number) => (v % 1 + 1) % 1;
-
-class Buffer {
-  w = 0; h = 0;
-  image!: ImageData;
-  pixels = new Uint32Array();
-  size(w: number, h: number) { this.w = w; this.h = h; this.image = new ImageData(w, h); this.pixels = new Uint32Array(this.image.data.buffer); }
-  clear() { this.pixels.fill(0); }
-  set(x: number, y: number, c: number) { x |= 0; y |= 0; if (x >= 0 && y >= 0 && x < this.w && y < this.h) this.pixels[y * this.w + x] = c; }
-  /** Fades by dithering. */
-  dot(x: number, y: number, c: number, a: number) { x = Math.floor(x); y = Math.floor(y); if (a >= 1 || a > bayer(x, y)) this.set(x, y, c); }
-  /** Quadratic falloff, quantised into four steps so the halo reads as bands. */
-  glow(cx: number, cy: number, r: number, c: number, k: number) {
-    if (r < 1 || k <= .01) return;
-    const { w, pixels } = this, right = Math.min(w - 1, Math.ceil(cx + r)), low = Math.min(this.h - 1, Math.ceil(cy + r));
-    for (let y = Math.max(0, Math.floor(cy - r)); y <= low; y++) for (let x = Math.max(0, Math.floor(cx - r)); x <= right; x++) {
-      const dx = (x + .5 - cx) / r, dy = (y + .5 - cy) / r, q = dx * dx + dy * dy;
-      if (q >= 1) continue;
-      const f = 1 - Math.sqrt(q), a = Math.ceil(f * f * 4) / 4 * k, i = y * w + x, d = pixels[i];
-      pixels[i] = 255 << 24 | Math.min(255, (d >> 16 & 255) + (c >> 16 & 255) * a) << 16 | Math.min(255, (d >> 8 & 255) + (c >> 8 & 255) * a) << 8 | Math.min(255, (d & 255) + (c & 255) * a);
-    }
-  }
-}
-
-/** Fills the gaps between the colours with light. A `mix-blend-mode` on a layer this big would make the browser redraw
- *  the whole window off screen on every frame, so the light turns into see-through colour here instead. */
-function mix(color: Uint32Array, light: Uint32Array) {
-  for (let i = 0; i < light.length; i++) {
-    const l = light[i];
-    if (!l || color[i]) continue;
-    const r = l & 255, g = l >> 8 & 255, b = l >> 16 & 255, a = Math.max(r, g, b), k = 255 / a;
-    if (a) color[i] = (a << 24 | b * k << 16 | g * k << 8 | r * k) >>> 0;
-  }
-}
 
 interface Bubble { x: number; y: number; x0: number; r: number; vy: number; ph: number; wob: number; top: number; shy?: boolean }
 
@@ -96,11 +61,12 @@ export function startWater(sub: HTMLElement, view: View) {
   const painted = [{ el: turtle, body: animate(turtle, 'turtle') }, { el: whale, body: animate(whale, 'whale') }, { el: angler, body: animate(angler, 'angler') }];
   // The octopus only shows with motion, so its art waits until the reader is near.
   const ink = new Image(), jet = puppet(octopus, ink, 'octopus');
+  let inked = false;
   let S = 3, BW = 0, BH = 0, on = false, raf = 0, t = 0, t0 = 0;
   const box = (el: HTMLElement | Range) => { const r = el.getBoundingClientRect(); return { x: r.left / S, y: r.top / S, w: r.width / S, h: r.height / S, on: r.bottom > 0 && r.top < innerHeight }; };
   // Safari's toolbar changes innerHeight but not the harbor art, so the waterline follows the art.
   const harbor = $('.surface .landscape');
-  let sea = 0;
+  let sea = 0, twinkle = 0;
   const waterline = () => (sea - scrollY) / S;
   let invite = matchMedia('(max-width: 64rem)').matches && !location.hash;
 
@@ -175,10 +141,12 @@ export function startWater(sub: HTMLElement, view: View) {
     }
     paint(t, sinceHit(el));
   }
+  // The octopus has no still painting, so there is nothing to meet until its art arrives.
+  const seen = (el: HTMLElement) => (el !== octopus || inked) && view.onScreen(el);
   // On the way down each animal waits for its depth. On the way up, or after a jump past it, being in view is enough.
   function inSight(el: HTMLElement) {
     if (greeted.has(el) || hitAt.has(el) || !(rising || Math.round(view.depth) >= Number(el.dataset.pingAt))) return false;
-    if (!view.onScreen(el) || Number(el.style.opacity || 1) < .3) return false;
+    if (!seen(el) || Number(el.style.opacity || 1) < .3) return false;
     const b = box(el), y = b.y + b.h / 2;
     return b.w > 0 && y > 0 && y < BH;
   }
@@ -234,6 +202,7 @@ export function startWater(sub: HTMLElement, view: View) {
     const now = performance.now();
     if (!on || now - lastPing < 300) return;
     invite = false;
+    wake();
     lastPing = now;
     lastSignal = t;
     const { x: cx, y: cy } = center(box(sub));
@@ -247,14 +216,14 @@ export function startWater(sub: HTMLElement, view: View) {
     // Sonar shows the whole room for a moment, then the dark closes back in.
     if (view.atBottom) play(dark, [{ opacity: .2, offset: 0 }], { duration: 1600, easing: 'ease-in' });
     // Each creature lights when the ring front reaches it, nearest first.
-    const replies: { name: string; after: number }[] = [];
+    const replies: { name: Animal; after: number }[] = [];
     for (const el of only ?? sights) {
-      const b = view.onScreen(el) && box(el);
+      const b = seen(el) && box(el);
       if (!b || !b.on || sinceHit(el) < .9) continue;
       const distance = el === angler ? away(lure(b)) : away(center(b)) - Math.min(b.w, b.h) * .3;
       const after = delay(distance);
       hitAt.set(el, t + after);
-      replies.push({ name: el.dataset.animal!, after });
+      replies.push({ name: el.dataset.animal as Animal, after });
     }
     // Automatic pings leave the reading column alone.
     if (only) return;
@@ -444,7 +413,8 @@ export function startWater(sub: HTMLElement, view: View) {
       for (let x = Math.max(0, Math.ceil(a)); x <= Math.min(BW - 1, b); x++) {
         const rx = x - x0, ry = y - y0, along = rx * ux + ry * uy, across = Math.abs(ry * ux - rx * uy) / (1.5 + along * spread);
         // The end is round and breaks up over the last stretch.
-        const u = Math.hypot(rx, ry) / length;
+        // This runs for every lit pixel, where Math.hypot is several times slower.
+        const u = Math.sqrt(rx * rx + ry * ry) / length;
         if (u > 1 - bayer(x, y) * .16) continue;
         pixels[y * BW + x] = beam[(across < .5 ? 1 : 0) + (u + bayer(x, y) * .3 < .6 ? 1 : 0)];
       }
@@ -511,8 +481,11 @@ export function startWater(sub: HTMLElement, view: View) {
   function step(dt: number, passed: number) {
     t += dt;
     const y = scrollY;
+    // Stars twinkle twice a second. A CSS animation of the mask would restyle the page on every frame, even far below.
+    const beat = Math.floor(t * 2) % 56;
+    if (beat !== twinkle && view.onScreen(harbor)) { twinkle = beat; harbor.style.setProperty('--twinkle', String(beat)); }
     pass(oarfish, swim, 210);
-    pass(octopus, (t, age) => { if (!ink.src) ink.src = octopusArt; jet.paint(t, age); }, 630);
+    pass(octopus, (t, age) => { if (!ink.src) ink.src = octopusArt; inked = jet.paint(t, age); }, 630);
     for (const { el, body } of painted) if (view.onScreen(el)) body.paint(t, sinceHit(el));
     if (view.depth > 2650) {
       if (crab.hidden) crab.hidden = false;
@@ -552,6 +525,7 @@ export function startWater(sub: HTMLElement, view: View) {
       b.top = Math.max(b.top, wl + 1);
       if (b.y >= b.top && b.y >= -4) return true;
       if (!(b.shy && behind(b.x, b.y))) pops.push({ x: b.x, y: b.y, r: b.r, k: 0 });
+      return false;
     });
     // Bubbles that touch merge.
     for (let i = 0; i < bubbles.length; i++) {
@@ -849,6 +823,8 @@ export function startWater(sub: HTMLElement, view: View) {
 
     // Sonar: a dithered ring with a trailing echo, sparks along the front.
     for (const r of rings) {
+      // Past the farthest corner, glow included, there is nothing left to see.
+      if (r.r > Math.hypot(Math.max(r.x, BW - r.x), Math.max(r.y, BH - r.y)) + 8) continue;
       const fade = 1 - r.k;
       for (let a = 0; a < TAU; a += .7 / r.r) {
         const cos = Math.cos(a), sin = Math.sin(a), x = r.x + cos * r.r, y = r.y + sin * r.r;
@@ -865,18 +841,26 @@ export function startWater(sub: HTMLElement, view: View) {
   }
 
   let swam = 0;
-  const go = () => { if (!raf && on && !document.hidden) { t0 = swam = performance.now(); raf = requestAnimationFrame(frame); } };
+  // Between the 30 draws a second of a page at rest it sleeps, because asking for a frame makes the browser prepare
+  // one. Whatever needs the next frame wakes it.
+  let nap: ReturnType<typeof setTimeout> | undefined;
+  const tick = () => { nap = undefined; raf = requestAnimationFrame(frame); };
+  function wake() { if (nap !== undefined) { clearTimeout(nap); tick(); } }
+  for (const type of ['scroll', 'pointermove', 'pointerdown']) addEventListener(type, wake, { passive: true });
+  const go = () => { if (!raf && nap === undefined && on && !document.hidden) { t0 = swam = performance.now(); raf = requestAnimationFrame(frame); } };
   function frame(now: number) {
     raf = 0;
     if (!on || document.hidden) return;
-    raf = requestAnimationFrame(frame);
     // Ambient pixels can idle at 30 Hz, and so can the cursor's bubbles and spray. Render every frame during scrolling and reactions.
     const elapsed = now - t0;
     const idle = scrollY === lastY && Math.abs(vel) < .1 && !press &&
       !rings.length && !locks.length && !silt.length && t - launched > 1.3 && !effects.size && t - hailed > 3.1;
     // The fish has its own small canvas, so it can move on every frame without redrawing this one.
-    if (mouse || fish.out || touch.matches) {
-      if (t - stirred < 1.5 || elapsed >= 32) { chase(Math.min(.05, (now - swam) / 1000)); swam = now; }
+    const company = mouse || fish.out || touch.matches, chasing = company && t - stirred < 1.5;
+    if (idle && !chasing && elapsed >= 32) nap = setTimeout(tick, 26);
+    else raf = requestAnimationFrame(frame);
+    if (company) {
+      if (chasing || elapsed >= 32) { chase(Math.min(.05, (now - swam) / 1000)); swam = now; }
     } else swam = now;
     if (idle && elapsed < 32) return;
     t0 = now;
@@ -888,6 +872,7 @@ export function startWater(sub: HTMLElement, view: View) {
   return {
     measure,
     hail(ferry: HTMLElement) {
+      wake();
       mast = center(box(ferry)).x;
       hailed = lastSignal = t;
       play($('span', ferry), [

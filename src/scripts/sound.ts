@@ -1,10 +1,12 @@
 // The sonar's voice: a soft ping, then an answer from each animal the ring reaches.
 // Only a deliberate ping makes a sound. The sub's own pings stay silent.
 
+import type { Animal } from './contacts.ts';
+
 /** Pitches in Hz spread evenly over `secs`. `wobble` bends the pitch, `notes` repeats the call. */
 interface Voice { type: OscillatorType; hz: number[]; secs: number; gain: number; notes?: number; wobble?: number }
 const PING: Voice = { type: 'sine', hz: [1240, 1180, 1170], secs: 1.1, gain: .05 };
-const VOICES: Record<string, Voice> = {
+const VOICES: Record<Animal, Voice> = {
   Turtle: { type: 'triangle', hz: [420, 260], secs: .09, gain: .06, notes: 2 },
   Whale: { type: 'sine', hz: [130, 235, 175, 110], secs: 1.7, gain: .08, wobble: 5 },
   Oarfish: { type: 'sine', hz: [880, 1320, 1760], secs: .16, gain: .022, notes: 4 },
@@ -39,7 +41,7 @@ function say(ctx: AudioContext, v: Voice, start: number) {
 }
 
 /** Call from a press: browsers only allow sound after one. */
-export function sonar(replies: { name: string; after: number }[]) {
+export function sonar(replies: { name: Animal; after: number }[]) {
   if (!window.AudioContext) return;
   ctx ??= new AudioContext();
   // iOS suspends the context when the page goes to the background.
