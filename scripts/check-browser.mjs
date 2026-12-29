@@ -248,10 +248,10 @@ async function checkSub(page, touch) {
     await turned(-8, 8);
     await page.mouse.move(cx + 60, cy);
     await turned(-70, -24);
-    // Compare centres, since a ping squashes the hull in place.
+    // Compare centres with some slack: the hull bobs by an art pixel, and a ping squashes it in place.
     await checkFish(page);
     const now = await page.locator('.sub').boundingBox();
-    assert(Math.hypot(now.x + now.width / 2 - cx, now.y + now.height / 2 - cy) < 3, 'The sub left its lane to follow the cursor');
+    assert(Math.hypot(now.x + now.width / 2 - cx, now.y + now.height / 2 - cy) < 8, 'The sub left its lane to follow the cursor');
   }
   await leave();
   await turned(40, 70);
