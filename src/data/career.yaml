@@ -12,20 +12,21 @@
   org: LlamaIndex
   logo: ../assets/logos/llamaindex.png
   role: Applied AI Solutions Architect
+  body: Designed document agents for enterprise teams, covering parsing, extraction and workflows. They pull fields out of long documents and link each one to the page it came from.
 - id: squirro-se
   order: 3
   dates: May 2024 – Nov 2025
   org: Squirro
   logo: ../assets/logos/squirro.png
   role: Solutions Engineer, Generative AI
-  body: Built the internal assistant our US teams use to answer RFPs, write code and draft emails.
+  body: Built agents and workflows for enterprise clients and ran proofs of concept end to end, evals included. Also built the internal assistant our US teams use to answer RFPs, write code and draft emails.
 - id: nypl
   order: 4
   dates: Aug 2022 – May 2024
   org: The New York Public Library
   logo: ../assets/logos/nypl.png
   role: Full Stack Engineer II
-  body: Research websites with 10,000+ visitors a day (Django, React, Google Cloud), plus an AI assistant that answers staff questions from internal documents.
+  body: Built and deployed web apps and services for library staff and the public, including research sites with 10,000+ visitors a day (Django, React, Google Cloud). Took the first initiative on the library’s frontier AI expansion, building an assistant that answers staff questions from internal documents.
 - id: nasa
   order: 5
   dates: Summer 2022

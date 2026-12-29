@@ -12,7 +12,7 @@ Scrolling carries the waterline overhead. Near the first reef, kelp crosses in f
 
 The sub is a solid object. It leaves the harbor facing right, swings round past the reader to face the text, tips its nose with the scroll and squares up to land. Dragging it sideways spins it without sending a ping. It then drifts back to its heading. Bubbles, porthole glow and lamp follow the way it points.
 
-Where the Sonar button is hidden, a single ripple around the hull invites a tap. On the way down the sub pings each animal once. The turtle tucks its head at 40 m, the whale flicks its tail at 450 m and the anglerfish answers at 1,500 m with an amber ring from its lure. On the way up, or after a jump, the sub pings any animal it has not met as soon as that animal is in view. Animals passed at speed stay unmet. Visitors can repeat any reaction with the sonar controls. The small lights beside the Lab services come on in reading order. They are decorative and carry no information about server health.
+Where the Sonar button is hidden, a single ripple around the hull invites a tap. On the way down the sub pings each animal once. The turtle tucks its head at 40 m, the whale flicks its tail at 400 m and the anglerfish answers at 1,500 m with an amber ring from its lure. On the way up, or after a jump, the sub pings any animal it has not met as soon as that animal is in view. Animals passed at speed stay unmet. Visitors can repeat any reaction with the sonar controls. The small lights beside the Lab services come on in reading order. They are decorative and carry no information about server health.
 
 Links to other pages and files open in a new tab so readers keep their depth. Section jumps stay in this tab and email uses the visitor’s mail app.
 

@@ -8,7 +8,7 @@ export const profile = {
   // Topics for search engines. Each word must appear on the page.
   topics: ['Applied AI', 'Generative AI', 'AI agents', 'AI search', 'Document extraction', 'Graph RAG', 'MCP', 'NixOS'],
   // Change this by hand when the content changes, not on every release. It dates the page, index.md, llms.txt, the sitemap and the structured data.
-  updated: '2026-12-28',
+  updated: '2026-12-29',
   email: 'amahi2001@gmail.com',
   site: 'https://amahi.dev',
   github: 'https://github.com/amahi2001',
