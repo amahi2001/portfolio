@@ -28,7 +28,7 @@ The opening text sits on one dark console panel, so it reads under every sky. Th
 
 The silver oarfish sends a wave down its dorsal fin at 810 m. At 2,750 m a Dumbo octopus closes its skirt and hops upward. On the approach to the Lab a helmeted crab scuttles left to clear the hull. Each touchdown shakes the deck and sends the crab into the air. The crab waves a claw in reply to the docking ping. The oarfish and the crab are drawn on a pixel grid in `wildlife.ts`.
 
-The turtle, whale, anglerfish and octopus are paintings, and `puppet.ts` moves them. Each has a few limbs, and the pixels along a limb shift by whole art pixels, so the painting bends without blurring. The turtle rows, the whale beats its flukes, the anglerfish flutters its fins under a swaying lure, and the octopus closes its skirt arm by arm. Every animal, painted or drawn, moves at ten frames a second and has a dark edge, so they read as one cast. A new animal needs a painting in the same style and a rig of the same kind. Codex painted the octopus. Without motion the still paintings stay.
+The turtle, whale, anglerfish and octopus are paintings, and `puppet.ts` moves them. Each has a few limbs, and the pixels along a limb shift by whole art pixels, so the painting bends without blurring. The turtle rows around a rigid shell, the whale beats its flukes, the anglerfish flutters its fins under a swaying lure, and the octopus closes its skirt arm by arm. Every animal, painted or drawn, moves at ten frames a second and has a dark edge, so they read as one cast. A new animal needs a painting in the same style and a rig of the same kind. Codex painted the octopus. Without motion the still paintings stay.
 
 ## What a ping finds
 

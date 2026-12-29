@@ -365,6 +365,22 @@ async function checkConsole(page) {
   }
 }
 
+// The flippers and head pull at the shell's front rim, which must never bend.
+async function checkShell(page) {
+  const bent = await page.locator('.reef .creature').evaluate(async el => {
+    const canvas = el.querySelector('.puppet'), art = Object.assign(document.createElement('canvas'), { width: canvas.width, height: canvas.height });
+    // The canvas is the painting with 8 pixels of room on every side.
+    art.getContext('2d').drawImage(el.querySelector('img'), 8, 8);
+    const rim = c => c.getContext('2d').getImageData(8 + 56, 8 + 20, 14, 21).data.join(), still = rim(art);
+    for (let i = 0; i < 20; i++) {
+      if (rim(canvas) !== still) return true;
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    return false;
+  });
+  assert(!bent, 'The turtle’s shell bends');
+}
+
 // Forgets past lights, then waits for a sonar light, which may have gone out again. Returns how it looked as it came on.
 const forgetLights = page => page.evaluate(() => window.lit.clear());
 const litUp = async (page, selector) => (await page.waitForFunction(selector => {
@@ -462,6 +478,7 @@ async function checkReactions(page, touch) {
     const lit = page.locator(zone + ' .creature.sonar-lit');
     assert((await litUp(page, zone + ' .creature')).clear, zone + ' reaction dimmed or clipped');
     await checkPuppet(page, zone + ' .creature');
+    if (zone === '.reef') await checkShell(page);
     await lit.waitFor({ state: 'detached' });
     // Even after the automatic encounter a hull tap must still work.
     // The octopus can already be swimming alongside the Lab on tall displays.
