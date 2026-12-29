@@ -26,7 +26,9 @@ async function checkLanding(page, before) {
     const shake = document.querySelector('.berth').getAnimations().filter(a => !(a instanceof CSSAnimation));
     await Promise.allSettled(shake.map(a => a.finished));
     const pad = document.querySelector('.berth img').getBoundingClientRect();
+    const crab = document.querySelector('.crab').getBoundingClientRect();
     const hull = document.querySelector('.sub').getBoundingClientRect();
+    if (!crab.width || crab.left < pad.left || crab.right >= hull.left) throw new Error('Crab did not clear the landing pad');
     // The deck is 124 pixels below the top of the 400px-wide sprite.
     return { gap: pad.top + pad.width * 124 / 400 - hull.bottom, top: pad.top, height: document.documentElement.scrollHeight };
   });
@@ -124,26 +126,46 @@ async function checkContrast(page) {
   assert.deepEqual(issues, []);
 }
 
-// Puts the ferry mid-screen on its crossing and looks for its pixels.
-async function checkFerry(page) {
-  const clip = await page.evaluate(() => {
-    const ferry = document.querySelector('.ferry'), harbor = getComputedStyle(ferry.parentElement);
-    const art = parseFloat(harbor.backgroundSize), px = art / 512;
-    const [x, y] = harbor.backgroundPosition.split(' ').map(n => parseFloat(n) / 100);
-    const crossing = ferry.getAnimations()[0];
+// At both ends of the crossing the visible ship must stay clear of the hull.
+async function checkFerry(page, touch) {
+  const ship = page.getByRole('button', { name: 'Sound the ferry horn' });
+  const clip = await ship.evaluate(el => {
+    const crossing = el.getAnimations()[0], sub = document.querySelector('.sub');
     crossing.pause();
-    // The sprite's centre is art pixel 202, and the crossing starts 232 pixels to its left.
-    const step = (innerWidth / 2 - (innerWidth - art) * x) / px - 202 + 232;
-    // Its delay is negative, and a negative time would mean "not started", so add a lap.
-    crossing.currentTime = step * 1000 + crossing.effect.getTiming().delay + 572000;
-    const top = ferry.parentElement.getBoundingClientRect().top + (ferry.offsetHeight - px * 341) * y;
-    return { x: innerWidth / 2 - px * 30, y: top + px * 144, width: px * 60, height: px * 21 };
+    const { delay, duration } = crossing.effect.getTiming();
+    for (const end of [0, 1]) {
+      crossing.currentTime = delay + (2 + end) * duration;
+      const r = el.getBoundingClientRect();
+      if (r.left < 0 || r.right > sub.getBoundingClientRect().left || r.height < 44 ||
+          !el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))) {
+        throw new Error('Ferry cannot be reached at the end of its route');
+      }
+    }
+    const { x, y, width, height } = el.getBoundingClientRect();
+    return { x, y, width, height };
   });
   const only = 'body * { visibility:hidden !important; }';
   const empty = await withStyle(page, only, () => page.screenshot({ clip }));
-  const ferry = await withStyle(page, only + '.ferry { visibility:visible !important; }', () => page.screenshot({ clip }));
-  await page.evaluate(() => document.querySelector('.ferry').getAnimations()[0].play());
-  assert(!ferry.equals(empty), 'Ferry never crosses the visible harbor');
+  const ferry = await withStyle(page, only + '.ferry span { visibility:visible !important; }', () => page.screenshot({ clip }));
+  assert(!ferry.equals(empty), 'Ferry sprite missing');
+  // Exercise the horn without playing through the test machine’s speakers.
+  await page.evaluate(() => {
+    window.AudioContext = class extends AudioContext {
+      constructor() {
+        super();
+        const gain = this.createGain();
+        gain.gain.value = 0;
+        gain.connect(this.destination);
+        Object.defineProperty(this, 'destination', { value: gain });
+      }
+      createOscillator() { window.reeds = (window.reeds || 0) + 1; return super.createOscillator(); }
+    };
+  });
+  if (touch) await ship.tap();
+  else await ship.press('Enter');
+  assert.equal(await page.evaluate(() => window.reeds), 2);
+  assert(await ship.locator('span').evaluate(el => el.getAnimations().length > 0), 'Ferry did not rock');
+  await ship.evaluate(el => el.getAnimations()[0].play());
 }
 
 // The night name is as pale as the moon, so the two must not overlap.
@@ -204,9 +226,14 @@ async function checkSub(page) {
   const hull = await page.locator('.sub').boundingBox(), x = hull.x + hull.width / 2, y = hull.y + hull.height / 2;
   await page.mouse.move(x, y);
   await page.mouse.down();
+  assert.equal(await page.locator('.sub.pressed').count(), 1, 'Press should compress the hull');
+  const recoiling = () => document.querySelector('.sub').getAnimations().some(a => !(a instanceof CSSAnimation || a instanceof CSSTransition));
+  assert(!await page.evaluate(recoiling), 'Sonar fired before release');
   await page.mouse.move(x - 60, y, { steps: 4 });
   await turned(-180, -100);
   await page.mouse.up();
+  assert(!await page.evaluate(recoiling), 'Drag fired sonar');
+  assert.equal(await page.locator('.sub.pressed').count(), 0);
   // The lit career line reaches two thirds of the way down the screen, wherever the reader is.
   const tip = await page.evaluate(async () => {
     const log = document.querySelector('.timeline');
@@ -285,6 +312,67 @@ async function checkMarks(page) {
   await page.waitForFunction(amber);
 }
 
+async function checkReactions(page, touch) {
+  // Earlier checks have already scrolled through the dive. Start with fresh encounters.
+  const atSurface = () => page.waitForFunction(() => document.querySelector('.sounder b').textContent === '0 m');
+  await page.reload();
+  await page.evaluate(() => document.fonts.ready);
+  await page.locator('.sub.is-solid').waitFor();
+  await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+  await atSurface();
+  const encounter = async actor => {
+    await page.locator(actor).evaluate(el => {
+      const zone = el.closest('.zone'), [from, to] = zone.dataset.depth.split(' ').map(Number);
+      const start = zone.getBoundingClientRect().top + scrollY - innerHeight * .6;
+      const length = zone.nextElementSibling ? zone.offsetHeight : document.documentElement.scrollHeight - innerHeight - start;
+      scrollTo({ top: start + length * (Number(el.dataset.pingAt) + 5 - from) / (to - from), behavior: 'instant' });
+    });
+    const lit = page.locator(actor + '.sonar-lit');
+    await lit.waitFor();
+    assert(await lit.evaluate(el => {
+      const pixels = el.getContext('2d').getImageData(0, 0, el.width, el.height).data;
+      const r = el.getBoundingClientRect();
+      return r.left >= 0 && r.right <= innerWidth && pixels.some(value => value > 0);
+    }), actor + ' missing or clipped');
+    await lit.waitFor({ state: 'detached' });
+  };
+  for (const [zone, animation] of [['.reef', 'tuck'], ['.twilight', 'flick-tail'], ['.abyss', null]]) {
+    if (zone === '.abyss') await encounter('.oarfish');
+    await page.locator(zone + ' .log').evaluate(el => el.scrollIntoView({ behavior: 'instant', block: 'start' }));
+    const lit = page.locator(zone + ' .creature.sonar-lit');
+    await lit.waitFor();
+    assert(await lit.evaluate(el => {
+      const box = el.getBoundingClientRect();
+      return Number(getComputedStyle(el).opacity) > .9 && box.left >= 0 && box.right <= innerWidth;
+    }), zone + ' reaction dimmed or clipped');
+    if (animation) assert.equal(await lit.locator('.joint').evaluate(el => getComputedStyle(el).animationName), animation);
+    await lit.waitFor({ state: 'detached' });
+    // Even after the automatic encounter a hull tap must still work.
+    // The octopus can already be swimming alongside the Lab on tall displays.
+    if (zone === '.abyss') await encounter('.dumbo');
+    const sub = await page.locator('.sub').boundingBox();
+    const x = sub.x + sub.width / 2, y = sub.y + sub.height / 2;
+    if (touch) await page.touchscreen.tap(x, y);
+    else await page.mouse.click(x, y);
+    await lit.waitFor();
+    await lit.waitFor({ state: 'detached' });
+  }
+  await page.locator('#server dt.locked').first().waitFor();
+  assert.equal(await page.locator('.work-list dt.locked').count(), 0);
+  await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+  await atSurface();
+  await page.locator('#work').evaluate(el => el.scrollIntoView({ behavior: 'instant' }));
+  const repeat = await page.locator('.sub').evaluate(async el => {
+    for (let i = 0; i < 35; i++) {
+      await new Promise(requestAnimationFrame);
+      if (el.getAnimations().some(a => !(a instanceof CSSAnimation || a instanceof CSSTransition))) return true;
+    }
+    return false;
+  });
+  assert(!repeat, 'Repeated descent fired sonar');
+  await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+}
+
 async function checkPage(browser, width, height, sky, mode = '') {
   const page = await browser.newPage({
     ...(width < 768 ? devices['iPhone 13'] : {}), viewport: { width, height },
@@ -292,7 +380,8 @@ async function checkPage(browser, width, height, sky, mode = '') {
   });
   const errors = [];
   page.on('pageerror', err => errors.push(err.message));
-  page.setDefaultTimeout(8000);
+  const timeout = 8000;
+  page.setDefaultTimeout(timeout);
   try {
     if (mode === 'fallback' || mode === 'reduce') {
       await page.addInitScript(() => {
@@ -313,12 +402,22 @@ async function checkPage(browser, width, height, sky, mode = '') {
       });
     }
     await page.goto(new URL('/?sky=' + sky, server.url).href);
+    const badLinks = await page.evaluate(() => [...document.links].filter(link => {
+      const href = link.getAttribute('href');
+      if (href.startsWith('#') || href.startsWith('mailto:')) return link.target !== '';
+      return link.target !== '_blank' || !link.relList.contains('noopener');
+    }).map(link => link.href));
+    assert.deepEqual(badLinks, [], 'Unexpected link targets');
     if (mode === 'no-js') {
-      // With scripting off, WebKit does not run page animation-frame callbacks.
       await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
-      await page.waitForTimeout(250);
+      // WebKit updates the CSS timeline after scrolling. With scripting off, poll from the test process.
       const meter = page.locator('.sounder');
-      if (await meter.isVisible()) assert.equal(await meter.evaluate(el => getComputedStyle(el).getPropertyValue('--depth').trim()), '3800');
+      if (await meter.isVisible()) {
+        const deadline = Date.now() + timeout;
+        const depth = () => meter.evaluate(el => getComputedStyle(el).getPropertyValue('--depth').trim());
+        while (await depth() !== '3800' && Date.now() < deadline) await page.waitForTimeout(50);
+        assert.equal(await depth(), '3800');
+      }
       assert(await page.evaluate(amber), 'Key phrases need no script');
       return;
     }
@@ -328,11 +427,12 @@ async function checkPage(browser, width, height, sky, mode = '') {
     await page.waitForFunction(sky => (document.documentElement.dataset.sky || 'dusk') === sky, sky);
     await page.locator('.traveler').evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
     await checkContrast(page);
-    if (mode !== 'reduce') await checkFerry(page);
+    if (mode !== 'reduce') await checkFerry(page, width < 768);
     if (mode === 'reduce') assert(await page.evaluate(amber), 'Key phrases need no motion');
     else {
       await checkMarks(page);
       await checkSub(page);
+      if (sky === 'night' && !mode) await checkReactions(page, width < 768);
     }
     if (sky === 'night' && width >= 1280) { await checkMoon(page); await checkCanvas(page); }
     if (mode === 'fallback') await checkLamp(page);
@@ -360,6 +460,15 @@ async function checkPage(browser, width, height, sky, mode = '') {
       assert.equal(await page.locator('nav [aria-current]').getAttribute('href'), '#work');
     }
     // One pixel before the two-pixel landing threshold, regardless of how the heading wraps.
+    if (mode !== 'reduce') await page.evaluate(() => {
+      // Keep a count even if an engine finishes the short jump between frames.
+      const animate = Element.prototype.animate;
+      window.impacts = [];
+      Element.prototype.animate = function (frames, options) {
+        if (this.matches('.berth, .crab')) window.impacts.push(this.className);
+        return animate.call(this, frames, options);
+      };
+    });
     await scrollFromEnd(page, 3);
     assert.match(await meter.innerText(), /^3,79\d m$/);
     assert.equal(await page.locator('.sub.landed').count(), 0);
@@ -381,10 +490,11 @@ async function checkPage(browser, width, height, sky, mode = '') {
       assert(await page.locator('.sub').evaluate(el => el.getBoundingClientRect().bottom < 0));
       return;
     }
+    assert.deepEqual(await page.evaluate(() => window.impacts), ['berth', 'crab']);
     const before = await checkLanding(page);
     if (mode === 'depart') {
       await scrollFromEnd(page, 500);
-      // Wait through the original 350ms impact and 450ms sonar delays.
+      // Wait through the delayed sonar.
       await page.waitForTimeout(1100);
       assert.equal(await page.locator('.sonar-lit').count(), 0);
       assert.equal(await page.locator('.contact .button').evaluate(el => el.getAnimations().length), 0);
@@ -405,6 +515,10 @@ async function checkPage(browser, width, height, sky, mode = '') {
     assert(await page.locator('.ping').isEnabled());
     await scrollFromEnd(page, 4);
     assert.equal(await page.locator('.sub.landed').count(), 1, 'Small bounce re-armed the landing');
+    assert.deepEqual(await page.evaluate(() => window.impacts), ['berth', 'crab']);
+    await scrollFromEnd(page, 180);
+    await scrollFromEnd(page, 0);
+    assert.deepEqual(await page.evaluate(() => window.impacts), ['berth', 'crab', 'berth', 'crab']);
   } finally {
     await page.close();
     assert.deepEqual(errors, []);

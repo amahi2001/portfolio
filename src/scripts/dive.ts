@@ -3,7 +3,7 @@
 import abyss from '../assets/abyss.webp?url';
 import reef from '../assets/reef.webp?url';
 import twilight from '../assets/twilight.webp?url';
-import { keepTime } from './sky.ts';
+import { horn, keepTime } from './sky.ts';
 import { $, $$, clamp } from './util.ts';
 import { startWater, type View } from './water.ts';
 
@@ -36,7 +36,8 @@ if (!reduce) {
 
 const zones = $$('.zone').map(el => {
   const [from, to] = el.dataset.depth!.split(' ').map(Number);
-  return { el, scene: $('.ocean', el), name: el.dataset.name!, from, to, top: 0, height: 0 };
+  const encounters = $$('[data-ping-at]', el).map(actor => ({ actor, at: Number(actor.dataset.pingAt) }));
+  return { el, scene: $('.ocean', el), name: el.dataset.name!, encounters, from, to, top: 0, height: 0 };
 });
 const MAX = zones.at(-1)!.to;
 const depthOut = $('.sounder b'), nameOut = $('.zone-name'), pips = $$('.pips i'), ruler = $('.ruler'), you = $('.you'), vignette = $('.vignette');
@@ -53,6 +54,15 @@ const ticks = [...zones.slice(1).map(z => z.from), MAX].map(m => {
 
 const view: View = { depth: 0, max: MAX, atBottom: false, onScreen: el => zones.some(z => z.el.contains(el) && z.top < scrollY + vh && z.top + z.height > scrollY), launch: () => 0, dock: () => 0, root: () => 0 };
 const water = reduce ? undefined : startWater(sub, view);
+const ferry = $<HTMLButtonElement>('.ferry');
+let lastHail = -Infinity;
+ferry.addEventListener('click', () => {
+  const now = performance.now();
+  if (now - lastHail < 1200) return;
+  lastHail = now;
+  water?.hail(ferry);
+  horn();
+});
 
 let vh = innerHeight, end = 1, rulerH = 0;
 const top = (el: HTMLElement) => el.getBoundingClientRect().top + scrollY;
@@ -81,15 +91,24 @@ const setP = (el: HTMLElement, p: number) => { const v = p.toFixed(4); if (lastP
 const launch = $('.launch'), approach = $('.dock-approach'), berth = $('.berth'), progress = $('.progress'), dark = $('.dark');
 
 let zone = -1, chapter: typeof chapters[number] | undefined, docked = false, lamp = '';
+let encounter: HTMLElement | undefined;
 function update() {
   const y = clamp(scrollY, 0, end), line = y + vh * .6;
   const now = Math.max(0, zones.findLastIndex(z => line >= z.top)), z = zones[now], next = zones[now + 1];
   // The 60% sight line cannot reach the first or last part of the document.
   const from = now ? z.top - vh * .6 : 0, to = next ? next.top - vh * .6 : end;
+  const previous = Math.round(view.depth);
   // Browser zoom rounds the page height, so the last pixel can be out of reach.
   view.depth = end - y <= 2 ? MAX : z.from + (z.to - z.from) * clamp((y - from) / (to - from));
   view.atBottom = !next;
-  depthOut.textContent = meters.format(Math.round(view.depth)) + ' m';
+  const depth = Math.round(view.depth);
+  depthOut.textContent = meters.format(depth) + ' m';
+  // Use the same whole metre the reader sees. A jump can skip entire zones.
+  const reached = z.encounters.findLast(e => depth >= e.at);
+  if (reached?.actor !== encounter) {
+    encounter = reached?.actor;
+    water?.aim(reached && previous < reached.at ? reached.actor : null);
+  }
   if (now !== zone) {
     nameOut.textContent = z.name;
     pips.forEach((p, i) => { p.classList.toggle('on', i < now); p.classList.toggle('here', i === now); });
@@ -137,6 +156,7 @@ const setStill = (on: boolean) => {
   $('.word', hold).textContent = action;
   $('.glyph', hold).textContent = on ? '▶' : '❚❚';
   sonar.disabled = on;
+  ferry.disabled = on && !reduce;
   water?.run(!on);
 };
 // Private windows can refuse storage. The switch still works for the visit.

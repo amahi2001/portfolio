@@ -23,6 +23,29 @@ function skyAt(now: Date): Sky {
   return hour < sunrise - .75 || hour >= sunset + .75 ? 'night' : hour < sunrise + 1 ? 'dawn' : hour < sunset - 1 ? 'day' : 'dusk';
 }
 
+// One short, brassy blast. Create the audio device only on a deliberate press.
+export function horn() {
+  if (!window.AudioContext) return;
+  const ctx = new AudioContext(), gain = ctx.createGain(), now = ctx.currentTime;
+  gain.connect(ctx.destination);
+  gain.gain.setValueAtTime(0, now);
+  gain.gain.linearRampToValueAtTime(.075, now + .06);
+  gain.gain.linearRampToValueAtTime(.055, now + .46);
+  gain.gain.exponentialRampToValueAtTime(.0001, now + 1.1);
+  // Detuned reeds and a soft drop in pressure at the end of the blast.
+  const wave = ctx.createPeriodicWave([0, 0, 0, 0, 0, 0], [0, 1, .65, .34, .15, .08]);
+  for (const hz of [131, 133]) {
+    const reed = ctx.createOscillator();
+    reed.setPeriodicWave(wave);
+    reed.frequency.setValueAtTime(hz, now + .44);
+    reed.frequency.linearRampToValueAtTime(hz - 5, now + .72);
+    reed.connect(gain);
+    if (hz === 133) reed.onended = () => void ctx.close();
+    reed.start(now);
+    reed.stop(now + 1.1);
+  }
+}
+
 export function keepTime() {
   const { dataset } = document.documentElement;
   // `?sky=night` previews a look.

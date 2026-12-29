@@ -39,7 +39,7 @@
     --ruler-w:1.2rem;
     --hull-size:2.7rem;
     --lane:calc(var(--hull-size) + var(--ruler-w) + 2.7rem);
-    --park-y:39svh;
+    --park-y:53svh;
     --launch-x:68vw;
     --dock-size:min(55vw,16rem);
     --dock-left:calc(96vw - var(--dock-size));
@@ -168,6 +168,14 @@ body::after { content:""; position:fixed; inset:0; z-index:10; pointer-events:no
 .landscape { --art-w:max(round(up,100vw,512px),round(up,112lvh * 1.5015,512px)); position:absolute; inset:-6% 0; background:var(--art) var(--focal,center) / var(--art-w) auto no-repeat; }
 .marine-snow { position:absolute; inset:-12% 0; opacity:.46; background:url("../assets/plankton.png") 0 0 / 206px 260px; }
 .creature { position:absolute; z-index:1; display:block; width:max(var(--native),round(nearest,var(--size),var(--native))); height:auto; top:var(--top); left:var(--left); }
+.creature img { display:block; width:100%; height:auto; }
+.creature .joint { position:absolute; inset:0; visibility:hidden; }
+.oarfish,.dumbo,.crab { position:absolute; pointer-events:none; image-rendering:pixelated; height:auto; }
+.oarfish,.dumbo { z-index:2; translate:0 calc(-18svh * var(--swim)); transition:filter .4s; }
+.oarfish { width:min(35vw,36rem); left:3%; top:73%; rotate:-9deg; }
+.dumbo { width:clamp(8rem,16vw,15.75rem); left:63%; top:52%; }
+.crab { width:21%; left:30%; bottom:33%; transform-origin:bottom; --motion:scuttle; --along:--dock-run; }
+.still :is(.oarfish,.dumbo,.crab) { visibility:hidden; }
 /* Foreground silhouettes: the closest layer, so it drifts fastest. */
 .fore { --fore-h:78; position:absolute; z-index:1; inset:auto 0 -10%; height:calc(var(--fore-h) * 1%); background:var(--fore) center bottom / max(round(up,100vw,480px),round(up,var(--fore-h) * 2svh,480px)) auto no-repeat; }
 /* Reading light: the reef dims while its chapter is being read and returns to full colour between chapters. */
@@ -185,24 +193,29 @@ body::after { content:""; position:fixed; inset:0; z-index:10; pointer-events:no
 /* The surface must leave with the reader. Holding the sky behind rising
    white copy makes the introduction disappear at the waterline. */
 .surface .ocean { position:relative; height:100%; align-self:stretch; }
-/* --px is one art pixel on screen. */
-.surface .landscape { --art-w:max(round(up,100vw,512px),round(up,100svh * 1.5015,512px)); --px:calc(var(--art-w) / 512); inset:0 0 auto; height:100svh; mask-image:linear-gradient(black 76%,transparent); }
+.surface .landscape { --art-w:max(round(up,100vw,512px),round(up,100svh * 1.5015,512px)); inset:0 0 auto; height:100svh; mask-image:linear-gradient(black 76%,transparent); }
 .reef { view-timeline-name:--zone, --at-work;
   --water:#0a4551; --seam:#0a4551; --end:#082b47; --shade:#063140ed; --art:url("../assets/reef.webp"); --fore:url("../assets/reef-fore.webp");
-  --left:74%; --top:40%; --size:clamp(8rem,18vw,18rem); --native:160px; --x0:18%; --x1:-45%; --y0:50%; --y1:-45%; }
+  --left:67%; --top:40%; --size:clamp(8rem,18vw,18rem); --native:160px; --x0:18%; --x1:-45%; --y0:50%; --y1:-45%; }
 .twilight { view-timeline-name:--zone, --at-career;
   --water:#082b47; --seam:#082b47; --end:#07192d; --shade:#0a1938e6; --reading-direction:270deg; --art:url("../assets/twilight.webp"); --fore:url("../assets/twilight-fore.webp");
-  --left:8%; --top:47%; --size:clamp(11rem,28vw,30rem); --native:150px; --x0:18%; --x1:-31%; --y0:58%; --y1:-48%; }
+  --left:8%; --top:36%; --size:clamp(11rem,28vw,30rem); --native:150px; --x0:18%; --x1:-31%; --y0:58%; --y1:-48%; }
 .abyss { view-timeline-name:--zone, --at-server; overflow-x:clip; /* the landing shakes the scene sideways */
   --water:#07192d; --seam:#07192d; --end:#061322; --shade:#06182de8; --art:url("../assets/abyss.webp"); --fore:url("../assets/abyss-fore.webp");
   --left:76%; --top:28%; --size:clamp(8rem,16vw,16rem); --native:128px; --x0:-32%; --x1:16%; --y0:53%; --y1:-43%; }
 @media (width <= 47rem) {
   .surface { --focal-x:.62; }
-  .reef { --focal:72% center; --left:68%; --top:27%; --size:28vw; }
-  .twilight { --focal:30% center; --left:61%; --top:21%; --size:34vw; --x0:-30%; --x1:25%; }
-  .abyss { --focal:76% center; --left:66%; --top:20%; --size:28vw; }
+  .reef { --focal:72% center; --top:19%; }
+  .twilight { --focal:30% center; --top:19%; }
+  .abyss { --focal:76% center; --top:12%; }
   .fore { --fore-h:60; opacity:.75; }
-  .creature { opacity:.26; }
+  /* Share the sub's lane. The ping brings the animal out of the reading shade. */
+  .creature { --size:calc(var(--lane) - 1.8rem); --left:calc(100% - var(--size) - .4rem);
+    --x0:5%; --x1:-9%; width:var(--size); opacity:var(--swim-alpha,.26); }
+  .creature.sonar-lit { --swim-alpha:1; z-index:3; }
+  .oarfish,.dumbo { left:calc(100% - var(--lane) + 1.4rem); translate:0 calc(-9svh * var(--swim)); }
+  .oarfish { width:8.6rem; top:76%; margin-left:-1.9rem; rotate:-79deg; }
+  .dumbo { width:4.8rem; top:30%; }
   .zone:not(.surface) .ocean::before { z-index:2; background:linear-gradient(90deg,var(--shade) 58%,color-mix(in srgb,var(--shade) 45%,transparent)); }
 }
 
@@ -315,6 +328,11 @@ mark { background:none; color:var(--amber); }
 .row h4 { font:700 1.15rem/1.35 var(--sans); }
 .row .line { margin-top:.25rem; max-width:60ch; }
 .row .project-link { margin-top:.25rem; }
+:is(.project-link,.strip a,.services a,.footer-links a) span[aria-hidden] { display:inline-block; }
+@media (prefers-reduced-motion:no-preference) and (hover:hover) and (pointer:fine) {
+  .js:not(.still) :is(.project-link,.strip a,.services a,.footer-links a) span[aria-hidden] { transition:transform .15s var(--ease-out); }
+  .js:not(.still) :is(.project-link,.strip a,.services a,.footer-links a):hover span[aria-hidden] { transform:translate(3px,-3px); }
+}
 .catch { display:flex; flex-direction:column; align-items:start; gap:.4rem; }
 .catch b,.strip b { font:400 clamp(2.4rem,3.6vw,3.4rem)/.9 var(--hud); color:var(--amber); white-space:nowrap; }
 .catch b { letter-spacing:.02em; text-shadow:0 0 18px #ffd08b44; }
@@ -344,6 +362,14 @@ mark { background:none; color:var(--amber); }
 .work-list .services { margin:0; }
 .services > div { padding:1rem 0; border-top:1px solid #a4dfd654; display:grid; grid-template-columns:minmax(8rem,.7fr) 2fr; gap:1rem; }
 .services dt { font:700 1.1rem/1.4 var(--sans); color:var(--seafoam); }
+/* Decorative lab lamps. The labels and service descriptions stay put. */
+#server dt { position:relative; padding-left:1rem; }
+#server dt::before { content:""; position:absolute; left:0; top:calc(.7em - 3px); width:6px; height:6px;
+  background:var(--seafoam); box-shadow:0 0 0 2px #163a48,0 0 9px #4de3ff99; }
+@media (prefers-reduced-motion:no-preference) {
+  .js:not(.still) #server dt:not(.locked)::before { opacity:.18; }
+  .js:not(.still) #server dt.locked::before { transition:opacity .2s var(--ease-out) var(--wait); }
+}
 @media (width <= 47rem) { .services > div { display:block; } .services dd { margin-top:.25rem; } }
 
 .timeline { --indent:clamp(1.2rem,3vw,2.4rem); position:relative; border-left:2px dashed #9be0df7d; margin:2rem 0 0 .35rem; padding-left:var(--indent); }
@@ -398,7 +424,7 @@ mark { background:none; color:var(--amber); }
    sky.ts reads New York's clock and sets data-sky to dawn, day or night (dusk
    is the art as drawn, and what a reader without JS gets). The regraded harbor
    fades in over the original. See scripts/sky.py. */
-.landscape::before,.landscape::after,.statue,.ferry,.lit { position:absolute; inset:0; background-repeat:no-repeat; background-position:inherit; background-size:inherit; }
+.landscape::before,.landscape::after,.statue,.lit { position:absolute; inset:0; background-repeat:no-repeat; background-position:inherit; background-size:inherit; }
 [data-sky="dawn"] .surface { --sky:url("../assets/surface-dawn.webp"); --statue:url("../assets/statue-dawn.webp"); --ferry:url("../assets/ferry-dawn.webp"); }
 [data-sky="day"] .surface { --sky:url("../assets/surface-day.webp"); --statue:url("../assets/statue-day.webp"); --ferry:url("../assets/ferry-day.webp"); }
 [data-sky="night"] .surface { --sky:url("../assets/surface-night.webp"); --statue:url("../assets/statue-night.webp"); --ferry:url("../assets/ferry-night.webp"); --water:#06283a; --end:#062c3d; }
@@ -412,13 +438,19 @@ mark { background:none; color:var(--amber); }
 [data-sky] .surface .landscape::after { opacity:1; }
 /* Half the night's stars and their reflections on the water sit on their own layer. */
 [data-sky="night"] .surface .landscape::before { content:""; z-index:1; background-image:url("../assets/surface-night-twinkle.webp"); }
-/* Harbor traffic: the Statue of Liberty stands left of the city and the Staten
-   Island ferry crosses the whole harbor, leaves the frame and comes back in on
-   the other side. Its layer moves, so it is as wide as the art. A screen-wide
-   one would crop the sprite away wherever the art is wider than the screen. */
-.statue,.ferry,.lit { z-index:1; }
+/* Keep the double-ended ferry between the left edge and the submarine.
+   Crop its 60 × 21 art pixels out of the 512 × 341 harbor layer. */
+.statue,.lit { z-index:1; }
 .statue { background-image:var(--statue); }
-.ferry { background-image:var(--ferry); background-position:0 47%; right:auto; width:var(--art-w); left:calc((100% - var(--art-w)) * var(--focal-x)); }
+.ferry { --unit:2px; position:absolute; left:3vw; top:calc(47svh + var(--unit) * 4.73);
+  transform:translateY(-100%); padding:0; border:0; background:transparent;
+  width:calc(var(--unit) * 60); height:max(44px,var(--unit) * 21); }
+@media (width >= 64rem) and (height >= 40rem) { .ferry { --unit:3px; } }
+@media (width >= 96rem) and (height >= 64rem) { .ferry { --unit:4px; } }
+.ferry span { position:absolute; inset:auto 0 0; height:calc(var(--unit) * 21); image-rendering:pixelated;
+  background:var(--ferry) calc(var(--unit) * -172) calc(var(--unit) * -144) / calc(var(--unit) * 512) auto no-repeat; }
+.ferry:enabled { cursor:pointer; }
+.ferry:enabled:is(:hover,:focus-visible,:active) span { filter:brightness(1.35) drop-shadow(0 0 6px #ffd08b80); }
 /* City lights: three sets of windows and a red beacon on the tallest spire. */
 .lit { display:none; }
 [data-sky="night"] .lit { display:block; }
@@ -465,9 +497,9 @@ mark { background:none; color:var(--amber); }
   nav a[href="#contact"]::after { animation:none; }
   @media (prefers-reduced-motion:no-preference) {
     html { scroll-behavior:smooth; }
-    .launch,.dock-approach,.progress,.landscape,.creature,.marine-snow,.fore,.dim,.facts p { animation:linear both var(--motion); animation-timeline:var(--along,--zone); }
+    .launch,.dock-approach,.crab,.progress,.landscape,.creature,.marine-snow,.fore,.dim,.facts p { animation:linear both var(--motion); animation-timeline:var(--along,--zone); }
     .launch { animation-range:contain 0% exit 96%; }
-    .dock-approach { animation-range:entry 0% entry 100%; }
+    .dock-approach,.crab { animation-range:entry 0% entry 100%; }
     .creature { animation:swim-past linear both, bob-creature 1.8s steps(1) infinite; animation-timeline:--zone, auto; }
     .facts p { grid-area:1 / 1; }
     @media (width <= 47rem) {
@@ -489,7 +521,7 @@ mark { background:none; color:var(--amber); }
     .timeline article::before { animation:light-dot linear both; animation-timeline:--job; animation-range:cover 0% cover 14%; }
   }
 }
-.no-sdt :is(.launch,.dock-approach,.progress,.landscape,.creature,.marine-snow,.fore,.dim,.facts p),.no-sdt .berth::after { animation:1s linear both paused var(--motion); animation-delay:calc(var(--p,0) * -1s); }
+.no-sdt :is(.launch,.dock-approach,.crab,.progress,.landscape,.creature,.marine-snow,.fore,.dim,.facts p),.no-sdt .berth::after { animation:1s linear both paused var(--motion); animation-delay:calc(var(--p,0) * -1s); }
 .no-sdt .facts p { grid-area:1 / 1; }
 .no-sdt .dark { opacity:clamp(0,(var(--p,0) - .12) * 8,1); }
 .no-sdt nav a::after { transition:opacity .15s ease; }
@@ -508,6 +540,14 @@ mark { background:none; color:var(--amber); }
   30% { transform:translate(0,calc((var(--launch-y) - var(--park-y)) * .5 + 4svh)) rotate(6deg) scale(1.05); }
   to { transform:none; }
 }
+/* Clear the left edge of the hull (32% of the deck) before final descent. */
+@keyframes scuttle {
+  0%,68% { translate:0; }
+  73% { translate:5% -4%; }
+  81% { translate:-60% 0; }
+  85% { translate:-90% -6%; }
+  90%,100% { translate:-120% 0; }
+}
 @keyframes meet-berth {
   0%,25% { transform:none; }
   65% { transform:translate(-12vw,13svh) rotate(7deg); }
@@ -516,7 +556,7 @@ mark { background:none; color:var(--amber); }
 @keyframes latch { 0%,98% { opacity:0; } to { opacity:1; } }
 @keyframes water-drift { from { transform:translateY(4%); } to { transform:translateY(-4%); } }
 @keyframes swim-past { from { transform:translate(var(--x0),var(--y0)); } to { transform:translate(var(--x1),var(--y1)); } }
-@keyframes recede { 0%,100% { opacity:1; } 26%,82% { opacity:.2; } }
+@keyframes recede { 0%,100% { opacity:1; } 26%,82% { opacity:var(--swim-alpha,.2); } }
 @keyframes rising { from { transform:translateY(8%); } to { transform:translateY(-8%); } }
 @keyframes fore-drift { from { transform:translateY(16%); } to { transform:translateY(-10%); } }
 @keyframes reading-dim { 0%,100% { opacity:0; } 24%,80% { opacity:.5; } }
@@ -549,9 +589,9 @@ mark { background:none; color:var(--amber); }
     background:linear-gradient(100deg,transparent 45%,#a7f8dc73 48% 52%,transparent 55%) 100% 0 / 300% 100% no-repeat;
     animation:sweep .7s steps(14) var(--wait,0s) both; }
 
-  /* One art pixel at a time. The sprite is 60 px long and rests at 172 in the 512 px art, so a lap runs
-     from -60 to 512. sky.ts starts it from the wall clock, so it is where it should be on every visit. */
-  .ferry { animation:crossing 572s steps(572) var(--ferry-at,-232s) infinite; }
+  /* A round trip still takes 572 seconds. Keep the button still while aiming. */
+  .ferry { animation:crossing 286s steps(286) var(--ferry-at,0s) infinite alternate; }
+  .ferry:is(:hover,:focus-visible) { animation-play-state:paused; }
   /* Two soft bands of shade cross the stars in steps, so each one dims and returns on its own beat. */
   [data-sky="night"] .surface .landscape::before { animation:twinkle 28s steps(56) infinite;
     mask-image:repeating-linear-gradient(100deg,#000 0 2rem,#0002 4rem,#000 6rem), repeating-linear-gradient(-65deg,#000 0 3rem,#0003 5.5rem,#000 8rem); mask-composite:intersect; }
@@ -561,7 +601,36 @@ mark { background:none; color:var(--amber); }
   .lit.beacon { animation:beacon 2.4s infinite; }
 
   .js:not(.still) .sub { pointer-events:auto; cursor:grab; }
+  .js:not(.still) .sub::before { content:""; position:absolute; inset:-8px; }
+  .js:not(.still) .sub > * { pointer-events:none; transition:transform .1s var(--ease-out); }
+  .sub.pressed > * { transform:scale(.96,.92); }
   .js:not(.still) .sub:active { cursor:grabbing; }
+
+  /* Split the same sprite at the neck or tail only during a sonar response.
+     Overlap the joint so it never opens a gap at the edge of the shell or flukes. */
+  .sonar-lit .joint { visibility:visible; }
+  .sonar-lit .joint + img { position:relative; }
+  .reef .sonar-lit .joint { clip-path:polygon(0 20%,21% 20%,21% 34%,29% 55%,0 55%); animation:tuck .48s steps(1); }
+  .reef .sonar-lit .joint + img { clip-path:polygon(0 0,100% 0,100% 100%,0 100%,0 55%,25% 55%,20% 34%,20% 20%,0 20%); }
+  .twilight .sonar-lit .joint { clip-path:inset(0 0 75% 0); transform-origin:82% 22%; animation:flick-tail .48s steps(1); }
+  .twilight .sonar-lit .joint + img { clip-path:inset(21% 0 0 0); }
+}
+@keyframes tuck {
+  0%,100% { transform:none; }
+  12.5%,75% { transform:translate(3.75%,2.44%); }
+  25% { transform:translate(8.75%,4.88%); }
+  62.5% { transform:translate(6.25%,3.66%); }
+  87.5% { transform:translate(1.875%,1.22%); }
+}
+@keyframes flick-tail {
+  0%,100% { transform:none; }
+  12.5% { transform:rotate(-9deg); }
+  25% { transform:rotate(8deg); }
+  37.5% { transform:rotate(22deg); }
+  50% { transform:rotate(16deg); }
+  62.5% { transform:rotate(6deg); }
+  75% { transform:rotate(-6deg); }
+  87.5% { transform:rotate(-3deg); }
 }
 @keyframes power-on { 0% { opacity:0; } 35% { opacity:.8; } 50% { opacity:.3; } 65%,100% { opacity:1; } }
 @keyframes flicker { 0%,93%,100% { opacity:1; } 94% { opacity:.82; } 96% { opacity:1; } 97% { opacity:.9; } }
@@ -570,7 +639,7 @@ mark { background:none; color:var(--amber); }
 @keyframes bob-sub { 50% { translate:0 calc(var(--hull-size) / -24); } }
 @keyframes bob-creature { 50% { translate:0 calc(var(--size) / -64); } }
 @keyframes sweep { from { background-position:100% 0; } to { background-position:0 0; } }
-@keyframes crossing { from { translate:calc(var(--px) * -232) 0; } to { translate:calc(var(--px) * 340) 0; } }
+@keyframes crossing { from { translate:0 0; } to { translate:calc(59vw - 100%) 0; } }
 @keyframes twinkle { to { mask-position:41rem 0, -29rem 13rem; } }
 @keyframes lit { 0%,38% { opacity:1; } 38.01%,57% { opacity:0; } 57.01%,88% { opacity:1; } 88.01%,100% { opacity:0; } }
 @keyframes beacon { 0%,40% { opacity:1; } 40.01%,100% { opacity:0; } }

@@ -15,16 +15,11 @@ export async function solidSub(sub: HTMLElement) {
   const cv = Object.assign(document.createElement('canvas'), { width: body.size, height: body.size, className: 'solid' });
   const g = cv.getContext('2d')!, img = g.createImageData(body.size, body.size), out = new Uint32Array(img.data.buffer);
 
-  let turn = -68, pitch = 0, roll = 0, spin = 0, drawn = '', wait = 0, off = 0, offV = 0, held = false, lastX = 0, lastT = 0, idle = 9;
-  sub.addEventListener('pointerdown', e => { held = true; lastX = e.clientX; lastT = e.timeStamp; offV = 0; sub.setPointerCapture(e.pointerId); });
-  sub.addEventListener('pointermove', e => {
-    if (!held) return;
-    const d = (e.clientX - lastX) * 1.1, dt = Math.max(8, e.timeStamp - lastT) / 1000;
-    off += d; offV = clamp(d / dt, -900, 900); lastX = e.clientX; lastT = e.timeStamp; idle = 0;
-  });
-  const drop = () => { held = false; };
-  sub.addEventListener('pointerup', drop); sub.addEventListener('pointercancel', drop);
-  sub.addEventListener('dragstart', e => e.preventDefault());
+  let turn = -68, pitch = 0, roll = 0, spin = 0, drawn = '', wait = 0, off = 0, offV = 0, held = false, idle = 9;
+  const drag = (dx: number, ms: number) => {
+    const d = dx * 1.1;
+    held = true; off += d; offV = clamp(d * 1000 / Math.max(8, ms), -900, 900); idle = 0;
+  };
 
   /** launch and dock run 0 to 1, root is the whole page, vel is scroll speed in art pixels. */
   const pose = (dt: number, launch: number, dock: number, root: number, vel: number) => {
@@ -50,5 +45,5 @@ export async function solidSub(sub: HTMLElement) {
   pose(0, 0, 0, 0, 0);
   sub.append(cv);
   sub.classList.add('is-solid');
-  return { pose };
+  return { pose, drag, drop: () => { held = false; } };
 }

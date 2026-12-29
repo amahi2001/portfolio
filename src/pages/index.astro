@@ -56,6 +56,7 @@ const pitch = p.pitch.split(new RegExp(`(${Object.keys(logos).join('|')})`)).map
           <p class="origin">{p.origin}<span class="clock"></span></p>
           <h1 id="abrar" class="chroma">{p.name}<span class="dot">.</span></h1>
         </div>
+        <button type="button" class="ferry" aria-label="Sound the ferry horn" title="Sound the ferry horn" disabled><span></span></button>
         <div class="surface-intro">
           <p class="lead">{p.lead.map(s => <span><Text text={s} /> </span>)}</p>
           <div class="actions">
@@ -69,7 +70,7 @@ const pitch = p.pitch.split(new RegExp(`(${Object.keys(logos).join('|')})`)).map
 
     <div class="kelp-crossing" aria-hidden="true"><img src={kelp.src} alt="" width={kelp.width} height={kelp.height} loading="lazy" /></div>
 
-    <Zone cls="reef" id="reef-entry" depth="10 200" name="Sunlit" labelledby="work-title" creature={turtle}
+    <Zone cls="reef" id="reef-entry" depth="10 200" name="Sunlit" labelledby="work-title" creature={turtle} pingAt={40}
       facts={['10 m · pressure has already doubled', 'red light is gone by ~15 m. the sub is yellow in theory only', '200 m · the sunlight zone ends']}>
       <div class="walk log" id="work">
         <p class="depth-tag">Sunlit zone&nbsp;· 0–&#8288;200&nbsp;m&nbsp;· Selected work</p>
@@ -78,7 +79,7 @@ const pitch = p.pitch.split(new RegExp(`(${Object.keys(logos).join('|')})`)).map
       </div>
     </Zone>
 
-    <Zone cls="twilight" depth="200 1000" name="Twilight" labelledby="career-title" creature={whale}
+    <Zone cls="twilight" depth="200 1000" name="Twilight" labelledby="career-title" creature={whale} pingAt={450}
       facts={['332 m · deepest scuba dive on record', 'most animals down here make their own light', '1,000 m · the midnight zone begins']}>
       <div class="walk log" id="career">
         <p class="depth-tag">Twilight zone&nbsp;· 200–&#8288;1,000&nbsp;m&nbsp;· Career</p>
@@ -91,29 +92,29 @@ const pitch = p.pitch.split(new RegExp(`(${Object.keys(logos).join('|')})`)).map
       </div>
     </Zone>
 
-    <Zone cls="abyss" depth="1000 3800" name="Midnight" labelledby="server-title" creature={angler}
+    <Zone cls="abyss" depth="1000 3800" name="Midnight" labelledby="server-title" creature={angler} pingAt={1500}
       facts={['sperm whales hunt down to ~2,000 m', 'water here holds at about 2–\u20604\u00a0°C. good for servers', 'the Titanic rests at 3,800 m. so does this server, more comfortably']}>
       <div class="walk log" id="server">
         <p class="depth-tag">Midnight zone&nbsp;· 1,000–&#8288;3,800&nbsp;m&nbsp;· The lab</p>
         <h2 id="server-title" class="chroma">{p.labTitle}</h2>
         <p class="chapter-intro">{p.labIntro}</p>
-        <a class="project-link" href={p.lab} data-umami-event="Project click" data-umami-event-project="NixOS server">{p.labLink} <span aria-hidden="true">{arrow}</span></a>
-        <dl class="services">{services.map(({ data: s }) => <div><dt>{s.name}</dt><dd>{s.body}{s.link && <> <a href={s.link.href} data-umami-event="Project click" data-umami-event-project={s.name}>{s.link.text} <span aria-hidden="true">{arrow}</span></a></>}</dd></div>)}</dl>
+        <a class="project-link" href={p.lab} target="_blank" rel="noopener" data-umami-event="Project click" data-umami-event-project="NixOS server">{p.labLink} <span aria-hidden="true">{arrow}</span></a>
+        <dl class="services">{services.map(({ data: s }) => <div><dt>{s.name}</dt><dd>{s.body}{s.link && <> <a href={s.link.href} target="_blank" rel="noopener" data-umami-event="Project click" data-umami-event-project={s.name}>{s.link.text} <span aria-hidden="true">{arrow}</span></a></>}</dd></div>)}</dl>
         <footer id="contact" class="contact">
           <h2 class="chroma">Say hello<span class="dot">.</span></h2>
           <div class="actions"><a class="button" href={`mailto:${p.email}`} data-umami-event="Email click">{p.email} <span aria-hidden="true">{arrow}</span></a></div>
           <div class="footer-links">
-            <a href={p.linkedin} data-umami-event="LinkedIn click">LinkedIn <span aria-hidden="true">{arrow}</span></a>
-            <a href={p.github} data-umami-event="GitHub click">GitHub <span aria-hidden="true">{arrow}</span></a>
+            <a href={p.linkedin} target="_blank" rel="noopener" data-umami-event="LinkedIn click">LinkedIn <span aria-hidden="true">{arrow}</span></a>
+            <a href={p.github} target="_blank" rel="noopener" data-umami-event="GitHub click">GitHub <span aria-hidden="true">{arrow}</span></a>
             <a href="#surface">Back to surface ↑</a>
-            <a href="/llms.txt">llms.txt</a>
+            <a href="/llms.txt" target="_blank" rel="noopener">llms.txt</a>
           </div>
           <p class="colophon">{p.colophon} Updated <time datetime={p.updated}>{updatedText}</time>.</p>
           <p class="colophon">I use Umami for analytics. On 15% of eligible visits, it records clicks, scrolling and pointer movement for up to five minutes. Text and inputs are masked. I keep replays for 30 days and respect Do Not Track.</p>
         </footer>
       </div>
       <Fragment slot="after">
-        <div class="berth" aria-hidden="true"><img src={berth.src} alt="" width={berth.width} height={berth.height} loading="lazy" /></div>
+        <div class="berth" aria-hidden="true"><img src={berth.src} alt="" width={berth.width} height={berth.height} loading="lazy" /><canvas class="crab" width="56" height="40" hidden></canvas></div>
         <div class="docking-range" aria-hidden="true"></div>
       </Fragment>
     </Zone>
