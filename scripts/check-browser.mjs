@@ -201,11 +201,14 @@ async function checkCanvas(page) {
 }
 
 // The solid sub faces right in the harbor, turns to the text below, and spins when dragged.
-async function checkSub(page) {
+async function checkSub(page, touch) {
   const turned = (from, to) => page.waitForFunction(([from, to]) => {
     const turn = Number(document.querySelector('.sub .solid')?.dataset.turn);
     return turn >= from && turn <= to;
   }, [from, to], { timeout: 15000 }); // The spin runs on page time, which slows with the frame rate.
+  // Without a cursor in the window the sub keeps its own heading.
+  const leave = () => page.evaluate(() => document.documentElement.dispatchEvent(new PointerEvent('pointerleave')));
+  await leave();
   await turned(-68, -68);
   const [still, solid] = await page.evaluate(() => ['.sub img', '.sub .solid'].map(s => {
     const { x, y, width, height } = document.querySelector(s).getBoundingClientRect();
@@ -218,8 +221,8 @@ async function checkSub(page) {
   assert.equal(await page.locator('.sub.pressed').count(), 1, 'Press should compress the hull');
   const recoiling = () => document.querySelector('.sub').getAnimations().some(a => !(a instanceof CSSAnimation || a instanceof CSSTransition));
   assert(!await page.evaluate(recoiling), 'Sonar fired before release');
-  await page.mouse.move(x - 60, y, { steps: 4 });
-  await turned(-180, -100);
+  await page.mouse.move(x - 120, y, { steps: 8 });
+  await turned(-220, -100);
   await page.mouse.up();
   assert(!await page.evaluate(recoiling), 'Drag fired sonar');
   assert.equal(await page.locator('.sub.pressed').count(), 0);
@@ -234,8 +237,71 @@ async function checkSub(page) {
     }
   });
   if (tip) assert(Math.abs(tip - .66) < .02, `Career line ends at ${tip} of the screen`);
+  // The cursor moves the gaze, never the hull. Without one the sub faces the text.
+  if (!touch) {
+    const at = await page.locator('.sub').boundingBox(), cx = at.x + at.width / 2, cy = at.y + at.height / 2;
+    await page.mouse.move(20, cy);
+    await turned(72, 92);
+    await page.mouse.move(cx, cy);
+    await turned(-8, 8);
+    await page.mouse.move(cx + 60, cy);
+    await turned(-70, -24);
+    // Compare centres, since a ping squashes the hull in place.
+    const now = await page.locator('.sub').boundingBox();
+    assert(Math.hypot(now.x + now.width / 2 - cx, now.y + now.height / 2 - cy) < 3, 'The sub left its lane to follow the cursor');
+  }
+  await leave();
   await turned(40, 70);
   await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+}
+
+// Pixel cursors load, and links, text and the sub keep the shapes readers expect.
+async function checkCursor(page, still) {
+  const issues = await page.evaluate(async () => {
+    if (!matchMedia('(any-pointer:fine)').matches) return [];
+    const issues = [];
+    for (const [selector, art, fallback] of [['h1', 'arrow', 'default'], ['.lead', 'text', 'text'], ['.button', 'link', 'pointer'], ['nav a', 'link', 'pointer'], ['.sub', 'grab', 'grab']]) {
+      const { cursor, pointerEvents } = getComputedStyle(document.querySelector(selector));
+      if (pointerEvents === 'none') continue;
+      const url = cursor.match(/url\("?([^")]+)/)?.[1];
+      if (!url?.includes('cursor-' + art) || !cursor.endsWith(fallback)) { issues.push(`${selector} shows ${cursor}`); continue; }
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      // Browsers may refuse anything over 32 CSS pixels.
+      if (img.width !== 64 || img.height !== 64) issues.push(art + ' is the wrong size');
+    }
+    return issues;
+  });
+  assert.deepEqual(issues, []);
+  if (still) return;
+  // Counts bright spray above the waterline and bubbles below it, around the crossing.
+  const { x, sea } = await page.evaluate(() => {
+    const art = document.querySelector('.surface .landscape');
+    return { x: innerWidth * .52, sea: art.getBoundingClientRect().top + art.offsetHeight * .47 };
+  });
+  const drawn = () => page.evaluate(([x, sea]) => {
+    const canvas = document.querySelector('.fx.color'), k = canvas.width / canvas.getBoundingClientRect().width;
+    const count = (top, height) => {
+      const { data } = canvas.getContext('2d').getImageData((x - 40) * k, top * k, 80 * k, height * k);
+      let n = 0;
+      for (let i = 3; i < data.length; i += 4) n += data[i] > 0;
+      return n;
+    };
+    return { above: count(sea - 60, 54), below: count(sea + 12, 100) };
+  }, [x, sea]);
+  await page.mouse.move(x, sea - 80);
+  await page.waitForTimeout(200);
+  const dry = await drawn();
+  let most = { above: 0, below: 0 };
+  for (let i = 0; i < 24; i++) {
+    await page.mouse.move(x, sea + (i % 8 < 4 ? 1 : -1) * 20 * (i % 4 + 1));
+    await page.waitForTimeout(40);
+    const now = await drawn();
+    most = { above: Math.max(most.above, now.above), below: Math.max(most.below, now.below) };
+  }
+  assert(most.above > dry.above + 6, 'The cursor does not splash');
+  assert(most.below > dry.below + 6, 'The cursor leaves no bubbles');
 }
 
 // The lamp must light the hull after a jump, which fires a single scroll event.
@@ -597,11 +663,12 @@ async function checkPage(browser, width, height, sky, mode = '') {
     await page.waitForFunction(sky => (document.documentElement.dataset.sky || 'dusk') === sky, sky);
     await page.locator('.traveler').evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
     await checkContrast(page);
+    if (width >= 768 || mode === 'reduce') await checkCursor(page, mode === 'reduce');
     if (mode !== 'reduce') await checkFerry(page, width < 768);
     if (mode === 'reduce') assert(await page.evaluate(amber), 'Key phrases need no motion');
     else {
       await checkMarks(page);
-      await checkSub(page);
+      await checkSub(page, width < 768);
       if (sky === 'night' && !mode) { await checkReactions(page, width < 768); await checkAscent(page); }
     }
     if (sky === 'night' && width >= 1280) { await checkMoon(page); await checkCanvas(page); await checkConsole(page); }

@@ -72,7 +72,7 @@ class Buffer {
   }
 }
 
-interface Bubble { x: number; y: number; x0: number; r: number; vy: number; ph: number; wob: number; top: number }
+interface Bubble { x: number; y: number; x0: number; r: number; vy: number; ph: number; wob: number; top: number; shy?: boolean }
 
 export function startWater(sub: HTMLElement, view: View) {
   const col = new Buffer('color'), light = new Buffer('light');
@@ -305,10 +305,12 @@ export function startWater(sub: HTMLElement, view: View) {
   const abort = (e: PointerEvent) => { if (e.pointerId === press?.pointerId) release(); };
   sub.addEventListener('pointercancel', abort);
   sub.addEventListener('lostpointercapture', abort);
-  let px = -1e4, py = -1e4;
-  addEventListener('pointermove', e => { px = e.clientX / S; py = e.clientY / S; }, { passive: true });
+  let px = -1e4, py = -1e4, mouse = false;
+  addEventListener('pointermove', e => { px = e.clientX / S; py = e.clientY / S; mouse = e.pointerType !== 'touch'; }, { passive: true });
+  // Nothing follows a cursor that has left the window.
+  document.documentElement.addEventListener('pointerleave', () => { px = py = -1e4; mouse = false; });
   // A lifted finger is gone, so the fish stop avoiding it. A mouse stays where it is.
-  for (const type of ['pointerup', 'pointercancel'] as const) addEventListener(type, e => { if (e.pointerType !== 'mouse') px = py = -1e4; }, { passive: true });
+  for (const type of ['pointerup', 'pointercancel'] as const) addEventListener(type, e => { if (e.pointerType !== 'mouse') { px = py = -1e4; mouse = false; } }, { passive: true });
 
   // Docking is the end of the dive: silt kicks up off the deck, the scene
   // takes a small decaying thump, the berth lamp lights, and the email
@@ -347,6 +349,48 @@ export function startWater(sub: HTMLElement, view: View) {
     for (let i = 0; i < 16; i++) bubbles.push({ x0: x + rand(-10, 10), x, y: y + rand(2, 14), r: rand(.6, 2.4), vy: -rand(4, 14), ph: rand(0, TAU), wob: 1, top: y + 1 });
   }
 
+  // ── The cursor: it trails bubbles under water, splashes through the surface and drips above it ──
+  let tail: { x: number; y: number; deep: number } | undefined, swum = 0, wet = 0;
+  const fizz = (x: number, y: number, r: number, wl: number) => {
+    if (bubbles.length < 90) bubbles.push({ x0: x, x, y, r, vy: -rand(2, 10), ph: rand(0, TAU), wob: .6, top: Math.max(wl + 1, y - rand(18, 52)), shy: true });
+  };
+  function trail(dt: number, wl: number) {
+    if (!mouse) { tail = undefined; return; }
+    // The arrow's tail, a few pixels below and right of its point.
+    const x = px + 10 / S, y = py + 22 / S, deep = y - wl, was = tail;
+    tail = { x, y, deep };
+    if (!was) return;
+    if (deep > 0 !== was.deep > 0 && wl > 0 && wl < BH) {
+      // A faster crossing throws more water. A cap keeps scribbling across the surface cheap.
+      const force = clamp(Math.abs(deep - was.deep) / dt / 350, .3, 1);
+      for (let i = 0; i < 4 + 10 * force && spray.length < 48; i++) {
+        const side = i % 2 ? 1 : -1;
+        spray.push({ x: x + side * rand(1, 4), y: 0, vx: side * rand(6, 14 + 30 * force), vy: -rand(24, 40 + 50 * force) });
+      }
+      pops.push({ x, y: wl + 1, r: 3 + 3 * force, k: 0 });
+      if (deep > 0) for (let i = 0; i < 4; i++) fizz(x + rand(-5, 5), wl + rand(4, 12), rand(.8, 2.2), wl);
+    }
+    if (deep > 0) {
+      wet = 1;
+      const far = Math.hypot(x - was.x, y - was.y);
+      // One bubble every ten pixels or so, set down along the path. A flick leaves four at most.
+      swum = Math.min(40, swum + far);
+      for (; swum > 10; swum -= 10) {
+        const k = Math.random();
+        fizz(was.x + (x - was.x) * k + rand(-1, 1), was.y + (y - was.y) * k, Math.random() < .65 ? rand(.6, 1.5) : rand(1.5, 2.4), wl);
+      }
+    } else if (wet > 0) {
+      wet -= dt / 1.4;
+      if (wl < BH && Math.random() < dt * 12 * wet) spray.push({ x: x + rand(-3, 2), y: deep, vx: 0, vy: 0 });
+    }
+  }
+  // A click under water lets out a puff. The hull and the crab answer with sonar instead.
+  addEventListener('pointerdown', e => {
+    if (!on || e.pointerType === 'touch' || e.button !== 0 || (e.target as Element).closest('.sub,.crab,.helm')) return;
+    const x = e.clientX / S, y = e.clientY / S, wl = waterline();
+    if (y > wl) for (let i = 0; i < 6; i++) fizz(x + rand(-4, 4), y + rand(-3, 3), rand(.8, 2.6), wl);
+  }, { passive: true });
+
   // ── One frame: move everything, then draw it ──
   const snow = Array.from({ length: 170 }, () => ({ x: Math.random(), y: Math.random(), z: Math.random() < .3 ? 1 : Math.random() < .5 ? .6 : .35, seed: rand(0, 100), c: Math.floor(rand(0, 3)) }));
   const plankton = Array.from({ length: 30 }, () => ({ x: Math.random(), y: Math.random(), per: rand(1.8, 3.6), ph: Math.random(), seed: rand(0, 100) }));
@@ -372,14 +416,17 @@ export function startWater(sub: HTMLElement, view: View) {
       if (found.length) ping(found);
     }
     vel = vel * .9 + (y - lastY) / S * .1; lastY = y;
-    if (solid) facing = solid.pose(dt, view.launch(y), view.dock(y), view.root(y), vel);
-    const s = box(sub), wl = waterline(), tail = { x: s.x + s.w * (.5 - .44 * facing), y: s.y + s.h * .56 };
+    const s = box(sub), wl = waterline();
+    if (solid) facing = solid.pose(dt, view.launch(y), view.dock(y), view.root(y), vel,
+      mouse ? { x: (px - s.x - s.w / 2) / s.w, y: (py - s.y - s.h / 2) / s.w } : undefined);
+    trail(dt, wl);
+    const prop = { x: s.x + s.w * (.5 - .44 * facing), y: s.y + s.h * .56 };
 
     // Bubbles: a steady trickle from the propeller, more when the sub moves.
     due += dt * (4 + Math.min(16, Math.abs(vel) * .9));
     for (; due > 1; due--) {
       const r = Math.random() < .6 ? rand(.6, 1.5) : rand(1.5, 2.8);
-      bubbles.push({ x0: tail.x + rand(-1, 1), x: tail.x, y: tail.y + rand(-1, 1), r, vy: -(8 + 6 * r), ph: rand(0, TAU), wob: 0, top: Math.max(wl + 1, tail.y - rand(24, 90)) });
+      bubbles.push({ x0: prop.x + rand(-1, 1), x: prop.x, y: prop.y + rand(-1, 1), r, vy: -(8 + 6 * r), ph: rand(0, TAU), wob: 0, top: Math.max(wl + 1, prop.y - rand(24, 90)) });
     }
     bubbles = bubbles.filter(b => {
       b.vy += (-(10 + 7 * b.r) - b.vy) * Math.min(1, dt * 3);
@@ -391,7 +438,7 @@ export function startWater(sub: HTMLElement, view: View) {
       b.wob *= 1 - Math.min(1, dt * 4);
       b.top = Math.max(b.top, wl + 1);
       if (b.y >= b.top && b.y >= -4) return true;
-      pops.push({ x: b.x, y: b.y, r: b.r, k: 0 });
+      if (!(b.shy && behind(b.x, b.y))) pops.push({ x: b.x, y: b.y, r: b.r, k: 0 });
     });
     // Bubbles that touch merge.
     for (let i = 0; i < bubbles.length; i++) {
@@ -584,7 +631,8 @@ export function startWater(sub: HTMLElement, view: View) {
         if (!behind(x, y)) drawBubble({ x, y, r: (1 - u) * (1 + i % 4 * .44), ph: i + 4 * u, wob: 0 });
       }
     }
-    for (const b of bubbles) drawBubble(b);
+    // The cursor is often on the text, so its bubbles pass behind the words.
+    for (const b of bubbles) if (!(b.shy && behind(b.x, b.y))) drawBubble(b);
     if (invite) {
       const k = (t - 2.5) / .6;
       if (scrollY > 0 || k >= 1) invite = false;
